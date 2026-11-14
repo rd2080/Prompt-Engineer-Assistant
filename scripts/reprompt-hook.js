@@ -53,7 +53,7 @@ function buildOutput(prompt, env = process.env) {
     summary,
     evaluation.good
       ? "The prompt already meets the target. Say so, then go to the technique step."
-      : "The prompt is below the target. Ask questions until the script score reaches the target.",
+      : "The prompt is below the target. Ask questions in rounds until the script score reaches the target. Every round must include the option to skip the rest and proceed with assumptions.",
     "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
   ].join("\n");

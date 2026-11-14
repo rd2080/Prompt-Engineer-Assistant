@@ -21,29 +21,53 @@ metadata:
 
 ## /reprompt protocol (takes precedence over everything below)
 
-This section governs every `/reprompt` run. Where any later rule says to skip questions, default an answer, use `<assumptions>` in place of asking, or show a self-assessed score, this section wins.
+This section governs every `/reprompt` run. Where any later rule says to skip questions, default an answer, use `<assumptions>` in place of asking, use XML tags, ids or judge prompts in what the user reads, or show a self-assessed score, this section wins.
 
-**The score is computed by a script, never by you.** The script is `${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js`. Feed it the text on stdin with a quoted heredoc, so no quoting breaks and no temp file is needed:
+### The score
+
+- **A script computes every score, never you.** The script is `${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js`. Feed it text on stdin with a quoted heredoc, so no quoting breaks and no temp file is needed:
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js" <<'RPT_EOF'
-<working prompt text here>
+<the full draft prompt, exactly as it will be shown>
 RPT_EOF
 ```
 
-Run only this command to score. Never write the text to a file first. The good-enough target is 7/10. Never write your own scores or before/after tables.
+- Run only this command to score. Never write the text to a file first. The good-enough target is 7/10.
+- **One draft, one score.** The thing you score is always the full draft prompt in its final reading format (see "The final prompt" below), never a shorter set of notes. Every score you report must be the script's number for the exact draft you are showing.
+- **Never edit after scoring.** The prompt you deliver must be byte-for-byte the text that got the reported score. If you change even one word, score it again and report the new number. Write each score once, in one form (for example `7.8/10`), and use that same number everywhere in the reply.
 
-1. **Show the starting score first.** A hook has already scored the user's request and put the result in your context (look for "RE-PROMPT PROTOCOL START"). Open your reply by restating that score and its weakest dimensions. Do this before reading files, calling tools or doing anything else. If no such context is present, run the script on the user's request yourself and show the result first.
-2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make your questions specific.
-3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool (at most 4 per call, which is the tool's limit), aimed at the weakest dimensions. Never answer a question yourself with an assumption or a default. Never skip the interview because the request "seems reasonable". Do not ask something the user already answered.
-4. **Re-score after every round.** Keep a short working prompt (plain sentences and bullets, not the final XML): the original request plus one bullet per answered decision (state constraints with must/only/never, state how success is checked, state the order of steps). After each round, run the script on the working prompt and show the new score and the dimensions that are still weak. Repeat from step 3 until it reaches 7 or higher.
-5. **Early exit belongs to the user.** If the user says "proceed", "skip" or "good enough", stop asking. List the still-weak dimensions plainly as open gaps, not as assumptions you chose.
-6. **Choose the technique before writing the final prompt.** Decide zero-shot, one-shot or few-shot. This is mandatory: print one line in exactly this form immediately before the final prompt, for every run, including code tasks where the answer is zero-shot: `Technique: <zero-shot | one-shot | few-shot> - <one-sentence reason>`. Guide:
+### The flow
+
+1. **Show the starting score first.** A hook has already scored the user's request and put the result in your context (look for "RE-PROMPT PROTOCOL START"). Open your reply by restating that score and the two weakest dimensions in plain words, before reading files, calling tools or doing anything else. If no such context is present, score the user's request with the script yourself and show it first.
+2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
+3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words.
+4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
+5. **The user can always skip.** The closing question of every round is: "Keep answering questions?" with the choices "Keep going" and "Skip the rest and use assumptions". If the user picks skip, or says "proceed", "skip" or "good enough" at any time, stop asking. Fill every remaining gap with a sensible assumption, and list each one plainly in the final message under "Assumptions I made because you skipped questions". Assumptions are allowed only after a skip, never instead of asking.
+6. **Choose the technique.** Decide zero-shot, one-shot or few-shot, and print one line in exactly this form for every run: `Technique: <zero-shot | one-shot | few-shot> - <one-sentence reason>`.
    - **Zero-shot** (instructions only): the task is common and the instructions fully define the output.
-   - **One-shot** (one example): the output format is unusual or strict and a single example shows it better than words.
+   - **One-shot** (one example): the output format is unusual or strict and one example shows it better than words.
    - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
-   For one-shot and few-shot, ask the user for real examples first. If they have none, draft the examples yourself, mark each as a draft to replace with real data, and put them in an `<examples>` block of the final prompt. Never present drafted examples as real data.
-7. **Deliver the final prompt, then score it.** Write the improved prompt in the template this file defines for the task. Run the script on the final prompt text and report that number as the "after" score, next to the starting score as "before". Then ask whether the user wants it run, adjusted or just copied.
+7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
+8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
+
+### The final prompt: written for people, not machines
+
+- **Plain readable sections.** Use these headings, with a blank line between sections and one short line per bullet: `## Role`, `## Task`, `## Why this matters`, `## Rules`, `## Examples` (only if the technique needs them), `## Output format`, `## How to check it works`.
+- **No XML tags, no ids, no judge prompts, no verification-method fields.** "How to check it works" is a plain checklist of sentences a human can follow, for example `- Every label is one of the four allowed values.`
+- **Keep it short.** Short sentences, one rule per bullet, no walls of text.
+- **Tables.** If the prompt asks for table output, write the table inside the prompt as an aligned pipe table with a header row and a separator row, one blank line before and after it.
+- **One code block.** Put the whole prompt inside a single fenced code block so spacing and tables show exactly as written, and the user can copy it in one go. Score the text inside the fence, without the fence lines.
+
+### The reply layout (in this order)
+
+1. A summary line: `Score: <before> -> <after>/10 (computed by script)` and the technique line.
+2. The final prompt, in the single code block.
+3. A closing section named `Before you use this`, always last, containing:
+   - **Examples:** how many there are and their status: `Provided by you`, `Drafted by me and approved by you`, `Drafted by me, not reviewed`, `Left out`, or `Not needed (zero-shot)`.
+   - **Assumptions I made because you skipped questions:** only if the user skipped. One short bullet each.
+   - **Still weak:** dimensions under 5, in plain words, with what would improve them.
+   - A closing question: run it, adjust it, or copy it as is.
 
 ---
 

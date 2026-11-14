@@ -194,7 +194,7 @@ function scoreVerifiability(text) {
   const lower = lowerText(text);
   const hits = countMatches(
     lower,
-    /\b(?:test|verify|passes|criteria|expect|assert|coverage|should return)\b/g
+    /\b(?:test|verify|passes|criteria|expect|assert|coverage|should return|checks?|matches|traced|can be found)\b/g
   );
   if (hits === 0) return 0;
   return clamp(1 + hits * 2, 0, 10);

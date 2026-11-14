@@ -1,0 +1,51 @@
+"use strict";
+
+// Guards the /reprompt protocol text in SKILL.md. The protocol is instructions
+// to a model, so these tests pin the promises that were agreed with the user:
+// script-only scores, a skip choice, example approval, and readable output.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+const start = skill.indexOf("## /reprompt protocol");
+const end = skill.indexOf("\n---\n", start);
+const protocol = skill.slice(start, end);
+
+test("protocol section is present and bounded", () => {
+  assert.ok(start >= 0 && end > start);
+});
+
+test("scores come from the script, once, for the exact delivered text", () => {
+  assert.match(protocol, /A script computes every score, never you/);
+  assert.match(protocol, /One draft, one score/);
+  assert.match(protocol, /Never edit after scoring/);
+  assert.match(protocol, /byte-for-byte/);
+});
+
+test("the user can skip questions and assumptions are only made after a skip", () => {
+  assert.match(protocol, /Skip the rest and use assumptions/);
+  assert.match(protocol, /Assumptions I made because you skipped questions/);
+  assert.match(protocol, /Assumptions are allowed only after a skip/);
+});
+
+test("there is no question limit", () => {
+  assert.match(protocol, /There is no limit on questions/);
+});
+
+test("drafted examples need approval and their status is reported last", () => {
+  assert.match(protocol, /Approve these examples\?/);
+  assert.match(protocol, /Drafted by me and approved by you/);
+  assert.match(protocol, /`Before you use this`, always last/);
+  assert.match(protocol, /Technique: <zero-shot \| one-shot \| few-shot>/);
+});
+
+test("final prompt is written for humans: plain sections, one code block, no XML or ids", () => {
+  assert.match(protocol, /No XML tags, no ids, no judge prompts/);
+  assert.match(protocol, /single fenced code block/);
+  for (const heading of ["## Role", "## Task", "## Rules", "## Output format", "## How to check it works"]) {
+    assert.ok(protocol.includes(heading), heading);
+  }
+});

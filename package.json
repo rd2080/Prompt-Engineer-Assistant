@@ -21,7 +21,7 @@
     "test:workflow-command": "node --test scripts/workflow-command.test.js",
     "test:version-check": "node --test scripts/version-check.test.js",
     "test:prompt-gate": "node --test scripts/prompt-gate.test.js",
-    "test:reprompt": "node --test scripts/reprompt-hook.test.js",
+    "test:reprompt": "node --test scripts/reprompt-hook.test.js scripts/reprompt-protocol.test.js",
     "test:stop-gate": "node --test scripts/stop-gate.test.js",
     "test:run-supervisor": "node --test scripts/run-supervisor.test.js",
     "test:hermes-package": "node --test scripts/hermes-package.test.js",
