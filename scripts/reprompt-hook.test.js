@@ -1,0 +1,46 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { buildOutput } = require("./reprompt-hook");
+const { evaluate, formatReport, thresholdFromEnv } = require("./reprompt-score");
+
+test("hook is silent for anything that is not the /reprompt command", () => {
+  for (const prompt of ["reprompt this: fix it", "Reprompt: fix it", "please /reprompt it", "fix the bug", "", undefined]) {
+    assert.equal(buildOutput(prompt), null, JSON.stringify(prompt));
+  }
+});
+
+test("hook scores the text after /reprompt and shows it to the user first", () => {
+  const out = buildOutput("/reprompt add a way to save results so I can look at them later");
+  assert.match(out.systemMessage, /computed by script/);
+  assert.match(out.systemMessage, /\/10/);
+  assert.match(out.hookSpecificOutput.additionalContext, /RE-PROMPT PROTOCOL START/);
+  assert.match(out.hookSpecificOutput.additionalContext, /below the target/);
+});
+
+test("hook handles /reprompt with no text", () => {
+  const out = buildOutput("/reprompt");
+  assert.equal(out.systemMessage, undefined);
+  assert.match(out.hookSpecificOutput.additionalContext, /no prompt text/);
+});
+
+test("vague prompt scores below the target and a detailed one reaches it", () => {
+  assert.equal(evaluate("make it better").good, false);
+  const detailed = [
+    "Add a --save flag to cli.py so average and percent append results to ~/.calc_history.jsonl.",
+    "- Save only successful calculations; never save failures.",
+    "- Add a history subcommand with --limit 5 and --json.",
+    "- Tests must verify save, no-save on failure, and the corrupt-line case; the suite should pass.",
+    "- First add the flag, then the history command, then tests.",
+    "- Do not change calc.py; standard library only.",
+  ].join("\n");
+  assert.equal(evaluate(detailed).good, true);
+  assert.match(formatReport(evaluate(detailed)), /GOOD ENOUGH/);
+});
+
+test("threshold comes from REPROMPT_THRESHOLD and falls back to 7", () => {
+  assert.equal(thresholdFromEnv({}), 7);
+  assert.equal(thresholdFromEnv({ REPROMPT_THRESHOLD: "9" }), 9);
+  assert.equal(thresholdFromEnv({ REPROMPT_THRESHOLD: "abc" }), 7);
+});

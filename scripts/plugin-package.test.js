@@ -50,9 +50,15 @@ test("plugin manifest matches package metadata and marketplace version", () => {
   assert.equal(marketplace.plugins[0].version, pluginJson.version);
 });
 
-test("plugin ships with ambient hooks disabled by default", () => {
+test("plugin registers only the /reprompt hook and leaves the ambient gate off", () => {
   const hooksJson = readJson("plugin/hooks/hooks.json");
-  assert.deepEqual(hooksJson, { hooks: {} });
+  assert.deepEqual(Object.keys(hooksJson.hooks), ["UserPromptSubmit"]);
+  const commands = hooksJson.hooks.UserPromptSubmit.flatMap((entry) => entry.hooks.map((hook) => hook.command));
+  assert.equal(commands.length, 1);
+  assert.match(commands[0], /reprompt-hook\.js/);
+  assert.doesNotMatch(commands[0], /prompt-gate\.js/);
+  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-hook.js")));
+  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-score.js")));
 });
 
 test("plugin skill is byte-identical to root SKILL.md", () => {

@@ -123,7 +123,22 @@ function main() {
     author: { name: "AytuncYildizli" },
   });
 
-  writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), { hooks: {} });
+  // One hook, UserPromptSubmit. It exits silently unless the prompt starts with
+// /reprompt, so ordinary turns are untouched. The ambient gate stays off.
+writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
+    hooks: {
+      UserPromptSubmit: [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: 'node "${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/reprompt-hook.js"',
+            },
+          ],
+        },
+      ],
+    },
+  });
 
   copyFile("SKILL.md", path.join("skills", "reprompter", "SKILL.md"));
   copyTree("references", path.join("skills", "reprompter", "references"));

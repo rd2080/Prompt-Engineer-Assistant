@@ -1,6 +1,7 @@
 ---
 name: reprompt
 disable-model-invocation: true
+allowed-tools: Bash(node *reprompt-score.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
   Once invoked, it improves the user's prompt: Improve emits a scored spec prompt, Build emits a build prompt for a whole app, game or site, and Reverse extracts a prompt from an example.
@@ -17,6 +18,35 @@ metadata:
 ---
 
 # RePrompter v13.3.1
+
+## /reprompt protocol (takes precedence over everything below)
+
+This section governs every `/reprompt` run. Where any later rule says to skip questions, default an answer, use `<assumptions>` in place of asking, or show a self-assessed score, this section wins.
+
+**The score is computed by a script, never by you.** The script is `${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js`. Feed it the text on stdin with a quoted heredoc, so no quoting breaks and no temp file is needed:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js" <<'RPT_EOF'
+<working prompt text here>
+RPT_EOF
+```
+
+Run only this command to score. Never write the text to a file first. The good-enough target is 7/10. Never write your own scores or before/after tables.
+
+1. **Show the starting score first.** A hook has already scored the user's request and put the result in your context (look for "RE-PROMPT PROTOCOL START"). Open your reply by restating that score and its weakest dimensions. Do this before reading files, calling tools or doing anything else. If no such context is present, run the script on the user's request yourself and show the result first.
+2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make your questions specific.
+3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool (at most 4 per call, which is the tool's limit), aimed at the weakest dimensions. Never answer a question yourself with an assumption or a default. Never skip the interview because the request "seems reasonable". Do not ask something the user already answered.
+4. **Re-score after every round.** Keep a short working prompt (plain sentences and bullets, not the final XML): the original request plus one bullet per answered decision (state constraints with must/only/never, state how success is checked, state the order of steps). After each round, run the script on the working prompt and show the new score and the dimensions that are still weak. Repeat from step 3 until it reaches 7 or higher.
+5. **Early exit belongs to the user.** If the user says "proceed", "skip" or "good enough", stop asking. List the still-weak dimensions plainly as open gaps, not as assumptions you chose.
+6. **Choose the technique before writing the final prompt.** Decide zero-shot, one-shot or few-shot. This is mandatory: print one line in exactly this form immediately before the final prompt, for every run, including code tasks where the answer is zero-shot: `Technique: <zero-shot | one-shot | few-shot> - <one-sentence reason>`. Guide:
+   - **Zero-shot** (instructions only): the task is common and the instructions fully define the output.
+   - **One-shot** (one example): the output format is unusual or strict and a single example shows it better than words.
+   - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
+   For one-shot and few-shot, ask the user for real examples first. If they have none, draft the examples yourself, mark each as a draft to replace with real data, and put them in an `<examples>` block of the final prompt. Never present drafted examples as real data.
+7. **Deliver the final prompt, then score it.** Write the improved prompt in the template this file defines for the task. Run the script on the final prompt text and report that number as the "after" score, next to the starting score as "before". Then ask whether the user wants it run, adjusted or just copied.
+
+---
+
 
 > **Your prompt sucks. Let's fix that.** Two intents — improve my prompt, or build this whole thing — with `/goal`, Workflow, team execution and cross-model delivery as places the result can go. **v13 (RePrompter v2) restructures six lanes into two intents: a specifiability router picks spec-XML or an autonomous build prompt inside Improve, and Build can run as one prompt or split across a team. Every v12 trigger that asks for RePrompter keeps working; generic build phrases such as "vibe a game" route to Build once RePrompter is selected but no longer select it on their own.**
 
