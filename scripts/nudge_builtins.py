@@ -48,19 +48,13 @@ _EVALUATION_WRAPPER = """PROMPT EVALUATION
 
 Original user request: "{prompt}"
 
-EVALUATE: Is this prompt clear enough to execute, or does it need enrichment?
+EVALUATE FIRST. Before any research, tool call or work, open your reply with:
+Prompt evaluation: X/10
+Goal, Target, Context, Format, Success criteria: each 0-2 with a short reason
+Verdict: good enough / needs clarification
+(0 missing, 1 partial, 2 clear. Good enough = X is 8+ and no 0. Score from the prompt and conversation only.)
 
-PROCEED IMMEDIATELY if:
-- Detailed/specific OR you have sufficient context OR can infer intent
-
-ONLY USE SKILL if genuinely vague (e.g., "fix the bug" with no context):
-- If vague:
-  1. First, preface with brief note: "Hey! The Prompt Improver Hook flagged your prompt as a bit vague because [specific reason: ambiguous scope/missing context/unclear target/etc]."
-  2. Then use the prompt-improver skill to research and generate clarifying questions
-- The skill will guide you through research, question generation, and execution
-- Trust user intent by default. Check conversation history before using the skill.
-
-If clear, proceed with the original request. If vague, invoke the skill."""
+THEN: good enough -> proceed with the request. Needs clarification -> say why, then use the prompt-improver skill: it asks rounds of questions, re-scores each round, and repeats until good enough or the user says proceed. No question limit."""
 
 
 def improve(data):

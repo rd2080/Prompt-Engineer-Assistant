@@ -23,7 +23,7 @@ Transform vague, ambiguous prompts into actionable, well-defined requests throug
 
 **Assumptions:**
 - Prompt has already been identified as vague
-- Evaluation phase is complete (done by hook)
+- The hook has already made Claude share the first evaluation report (score out of 10 with each criterion). Do not repeat it before researching
 - Proceed directly to research and clarification
 
 ## Core Workflow
@@ -88,7 +88,7 @@ For question templates, effective patterns, and examples, see [references/questi
 
 Use the AskUserQuestion tool to present your research-grounded questions. The tool takes at most 4 questions per call, so send them in rounds of up to 4.
 
-**Loop:** after each round, fold the answers into the prompt, re-score it, and ask another round about whatever is still scoring low. Keep going until the prompt is good enough (8 or higher, no criterion at 0). Tell the user the current score briefly after each round (for example "Prompt score: 6/10, still missing success criteria").
+**Loop:** after each round, fold the answers into the prompt, re-score it, and ask another round about whatever is still scoring low. Keep going until the prompt is good enough (8 or higher, no criterion at 0). After each round, share an updated evaluation report in the same shape as the first one (score out of 10, each criterion with a short reason, and the verdict) before asking the next round.
 
 **AskUserQuestion Format:**
 ```
