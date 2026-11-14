@@ -15,7 +15,8 @@
 
 const { evaluate, thresholdFromEnv } = require("./reprompt-score");
 
-const COMMAND = /^\s*\/reprompt(?:\s+([\s\S]*))?$/;
+// The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
+const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
 
 function readStdinSafe() {
   try {
