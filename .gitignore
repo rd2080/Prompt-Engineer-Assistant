@@ -1,31 +1,17 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-env/
-venv/
-.venv/
-
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-
-# IDE
-.vscode/
-.idea/
+.DS_Store
+*.bak*
 *.swp
 *.swo
-*~
+node_modules/
+.env
+.cache/
+reprompter-skill.zip
+.reprompter/
+.omx/
 
-# OS
-.DS_Store
-Thumbs.db
+# Local agent scratch (never publish - contains machine-specific paths and infra names)
+.superpowers/
+.superset/
 
-# Logs
-*.log
-
-# Claude Code auto-memory state
-.claude/auto-memory/dirty-files-*
+# Playwright MCP scratch output (screenshots, console logs, snapshots)
+.playwright-mcp/

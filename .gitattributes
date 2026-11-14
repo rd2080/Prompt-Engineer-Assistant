@@ -1,0 +1,18 @@
+# Keep GitHub source archives (archive/*.tar.gz, "Download ZIP") runtime-only.
+# Copy-based installs (Claude Code, Codex, OpenClaw, Grok CLI) fetch these
+# archives, so dev/dist-only trees would otherwise ship inside every install —
+# including skills/, the generated Hermes-only package (see README "Install").
+# Hermes installs are unaffected: `hermes skills install` fetches through the
+# GitHub Trees/Contents API, which ignores export-ignore.
+/skills     export-ignore
+/plugin     export-ignore
+/.claude-plugin export-ignore
+/benchmarks export-ignore
+/assets     export-ignore
+/docs       export-ignore
+/plans      export-ignore
+/.github    export-ignore
+/scripts/run-swarm-benchmark.js export-ignore
+/scripts/run-provider-benchmark.js export-ignore
+/scripts/run-realworld-benchmark.js export-ignore
+/scripts/run-flywheel-benchmark.js export-ignore
