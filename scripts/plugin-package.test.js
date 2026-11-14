@@ -62,7 +62,7 @@ test("plugin skill is byte-identical to root SKILL.md", () => {
   assert.deepEqual(pluginSkill, rootSkill);
 });
 
-test("skill discovery stays explicit while preserving supported Reprompter entry points", () => {
+test("skill runs only on the explicit /reprompt command", () => {
   const skillPaths = [
     "SKILL.md",
     "plugin/skills/reprompter/SKILL.md",
@@ -72,13 +72,10 @@ test("skill discovery stays explicit while preserving supported Reprompter entry
   for (const skillPath of skillPaths) {
     const skill = fs.readFileSync(path.join(repoRoot, skillPath), "utf8");
 
-    assert.match(skill, /Use when:.*"reprompt"/);
-    assert.match(skill, /Use when:.*"before \/goal"/);
-    assert.match(skill, /Use when:.*"reprompter teams"/);
-    assert.match(skill, /Use when:.*"one-shot this"/);
-    for (const phrase of ["one-shot a X", "tek promptla", "reverse reprompt", "prompt dna", "extract prompt from", "smart run", "run with quality", "compile to workflow"]) {
-      assert.ok(skill.split("\n").some((line) => line.includes("Use when:") && line.includes(`"${phrase}"`)), `description names "${phrase}"`);
-    }
+    assert.match(skill, /^name:\s*reprompt$/m);
+    assert.match(skill, /^disable-model-invocation:\s*true$/m);
+    assert.match(skill, /Runs only when the user types the \/reprompt command/);
+    assert.doesNotMatch(skill, /Use when:/);
     assert.doesNotMatch(skill, /multi-agent tasks, audits/);
     assert.doesNotMatch(skill, /Auto-detection: if task mentions 2\+ systems, "audit", or "parallel"/);
     assert.match(skill, /Only inside an already-selected RePrompter workflow:/);
@@ -86,13 +83,13 @@ test("skill discovery stays explicit while preserving supported Reprompter entry
   }
 });
 
-test("explicit /reprompter skill remains packaged when ambient hooks are off", () => {
+test("explicit /reprompt skill remains packaged when ambient hooks are off", () => {
   const pluginJson = readJson("plugin/.claude-plugin/plugin.json");
   const skillPath = path.join(pluginRoot, "skills/reprompter/SKILL.md");
 
   assert.equal(pluginJson.name, "reprompter");
   assert.ok(fs.existsSync(skillPath));
-  assert.match(fs.readFileSync(skillPath, "utf8"), /^name:\s*reprompter$/m);
+  assert.match(fs.readFileSync(skillPath, "utf8"), /^name:\s*reprompt$/m);
 });
 
 test("plugin package includes references and prompt-gate runtime dependencies", () => {

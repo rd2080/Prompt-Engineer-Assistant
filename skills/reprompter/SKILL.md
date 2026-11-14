@@ -1,10 +1,9 @@
 ---
-name: reprompter
+name: reprompt
+disable-model-invocation: true
 description: |
-  Two intents: Improve ("reprompt this") emits a scored spec prompt; Build ("one-shot this") emits a build prompt for a whole app/game/site.
-  Use when: explicit "reprompt" or "clean up this prompt", "before /goal", prompt extraction ("reverse reprompt", "prompt dna", "extract prompt from"), or a named Reprompter request such as "repromptverse", "reprompter teams", "smart run", "run with quality", "one-shot this", "one-shot a X", "tek promptla", "compile to workflow", swarm, or workflow preflight. Quoted keywords and ordinary audit, review, research, multi-agent, or parallel implementation requests do not select it.
-  Don't use for simple Q&A, casual chat, or execution-only tasks.
-  Outputs: structured XML/Markdown prompt + before/after score; /goal command card (Codex/Claude Code/Hermes); optional team brief + per-agent prompts + Agent Cards; Reverse Extraction Card; Workflow Command Card + runnable .workflow.js (Workflow preflight lane / Option H).
+  Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
+  Once invoked, it improves the user's prompt: Improve emits a scored spec prompt, Build emits a build prompt for a whole app, game or site, and Reverse extracts a prompt from an example.
   Target score: spec >= 7/10; per-agent >= 8/10.
 compatibility: |
   Single mode works on Claude surfaces, OpenClaw, Codex, Grok CLI, and Hermes Agent.
