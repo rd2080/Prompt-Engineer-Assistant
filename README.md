@@ -9,6 +9,10 @@ A Claude Code plugin. Type `/reprompt` followed by a rough prompt and it will:
 
 It runs only when you type `/reprompt`. Normal prompts are never touched.
 
+## Run log
+
+Every `/reprompt` run is saved on your machine in `~/.reprompter/reprompt-log.jsonl`: your original prompt, the final prompt, both scores, the technique, question rounds and whether you skipped. Nothing is sent anywhere. Read it with `node plugin/skills/reprompter/scripts/reprompt-log.js --show`. Turn it off with `REPROMPT_LOG=0`.
+
 ## Install
 
 ```bash

@@ -1,0 +1,227 @@
+[
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "make a website"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "fix the bug"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "write something about dogs"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "uhh build a crypto dashboard maybe coingecko data, add caching, test it too"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "improve my code"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "can you help me with my essay"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "create an app that does stuff with data or something"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "summarize this"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "I need a marketing email for my product, make it good and professional and stuff"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "refactor the backend, it's messy, clean it up somehow"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "write a python script to process files"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "design a logo"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "explain machine learning"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "make my app faster"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "update the readme etc"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "I want to learn guitar, give me a plan"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "debug this, it doesn't work and I don't know why, whatever you think is best"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "write a blog post"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "build me a chatbot that answers customer questions and is smart and works well and handles everything customers might ask and is really good at it overall, thanks so much"
+ },
+ {
+  "label": "weak",
+  "kind": "typical",
+  "prompt": "analyze the sales numbers and tell me what's going on with them and what we should do about it, maybe make some charts or whatever works"
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Fix the failing test in tests/test_cart.py: test_apply_discount returns 90.0 instead of 85.5 when a 10% coupon and a 5% loyalty discount are both applied. Do not change the public signature of apply_discount(). Only edit src/cart/discount.py. Verify by running pytest tests/test_cart.py; all 14 tests must pass."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Write a Python function parse_log_line(line: str) -> dict that extracts timestamp, level and message from lines like '2026-03-01 12:04:55 ERROR db timeout'. Return an empty dict for malformed lines. Must not use regex lookbehind. Include 5 pytest cases, covering a malformed line and an empty string. The tests must pass with Python 3.11."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Summarize the attached 12-page report on warehouse safety for a plant manager. Output exactly 5 bullet points, each under 20 words. Must include the injury rate figure and the top three causes. Do not add recommendations. Check that every number in the summary appears in the report."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "You are a support agent for Acme Billing. Classify each customer email into exactly one label: refund, invoice_question, outage, other. Return JSON like {\"label\": \"refund\"}. Never invent a label. Examples:\nEmail: 'I was charged twice' -> {\"label\": \"refund\"}\nEmail: 'Where is my March invoice?' -> {\"label\": \"invoice_question\"}\nVerify that the output parses as JSON and the label is one of the four allowed values."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Add rate limiting to the Express route POST /api/login in server/routes/auth.js.\n\n1. Install express-rate-limit 7.x.\n2. Allow at most 5 attempts per IP per 15 minutes.\n3. Return HTTP 429 with the body {\"error\": \"too_many_attempts\"}.\n\nDo not change any other route. Must keep the existing tests in server/tests/auth.test.js passing, and add one new test that expects a 429 on the sixth request."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Write a 600-word blog post for first-time home buyers in Texas about closing costs. Use these sections: ## What closing costs are, ## Typical ranges, ## Ways to lower them. Cite at least 2 figures from the 2025 Texas Realtors survey. Never give legal advice. The tone must be friendly and plain. Check that each section has at least one concrete dollar example."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Migrate the table orders in migrations/2026_04_orders.sql from INT to BIGINT ids. Steps: first add the new column, then backfill in batches of 10000 rows, then swap and drop the old column. Must not lock the table for more than 1 second. Do not touch the customers table. Verify with the script scripts/check_ids.sh; it should print OK."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Translate the following paragraph from English to Spanish for a Mexican audience: 'Your order ships in 3 to 5 business days.' Use formal usted. Return only the translation, no notes. It must keep the numbers unchanged."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Create a React component UserCard.tsx that shows an avatar, name and role from props {name: string, role: string, avatarUrl: string}. Use Tailwind classes only. It must render a gray circle with the initials when avatarUrl is empty. Add a Jest test that checks the initials fallback. The test should pass with npm test."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Review pull request #482 in the payments repo for security problems. Focus only on src/payments/webhook.ts. List each finding as: severity (high, medium or low), line number, and a one-sentence fix. Do not comment on style. Must flag any place where the webhook signature is not verified. Confirm that every line number you cite exists in the file."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Write a SQL query for PostgreSQL 15 that returns the top 10 customers by total 2025 revenue from tables customers(id, name) and orders(id, customer_id, total, created_at). Exclude refunded orders where status = 'refunded'. Output columns: name, revenue. Check that the result has at most 10 rows and is sorted descending."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Plan a 3-day trip to Lisbon for two adults in October with a budget of 900 euros excluding flights. First list the daily schedule, then the estimated cost per day, finally a packing checklist. Must include at least one day trip. Do not suggest places that require a car. Check that the daily costs add up to under 900 euros."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Refactor utils/date.js to remove the moment dependency, replacing it with the built-in Intl.DateTimeFormat. Keep all 7 exported functions with the same signatures. Do not change any file outside utils/. All tests in utils/date.test.js must pass and the bundle size should drop by at least 50 KB."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Extract every invoice number, date and total from the 3 PDF text files in data/invoices/. Return a CSV with the header invoice_number,date,total. Dates must use ISO 8601. If a field is missing, write MISSING. Verify that the CSV has exactly 3 data rows and 3 columns on each row."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Draft a cold email to a CTO at a 200-person fintech introducing our fraud detection API. Under 120 words. Must mention one concrete result: a 38% drop in chargebacks. Do not use the words 'revolutionary' or 'game-changing'. Include one clear call to action for a 15-minute call. Check that the word count is below 120."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Implement a debounce(fn, wait) helper in TypeScript in src/lib/debounce.ts. It must cancel pending calls when cancel() is invoked. Do not use lodash. Write unit tests with Vitest covering: a single call, rapid repeated calls, and cancel. All three tests must pass."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Rewrite this product description for a 6th-grade reading level: 'Our photovoltaic modules convert irradiance into electrical energy at high efficiency.' Keep it under 25 words. Never use jargon. Expect a Flesch-Kincaid grade of 6 or lower."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Audit the Dockerfile in services/api/Dockerfile. List each issue with: line number, why it is a problem, and the fix. Only look at security and image size. Do not rewrite the whole file. Check that each fix is a valid Docker instruction."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Generate 20 test cases for a function is_valid_iban(s: str). Include 10 valid IBANs from 5 different countries, and 10 invalid ones covering wrong length, wrong checksum, lowercase letters and spaces. Output as a Python list of (input, expected) tuples. Verify that each tuple has a boolean as the second value."
+ },
+ {
+  "label": "good",
+  "kind": "typical",
+  "prompt": "Write a README for the CLI tool pgsnap. Sections: ## Install, ## Usage, ## Configuration, ## Troubleshooting. Usage must show 3 example commands with output. Do not describe features that are not in cli/main.go. Check that every flag mentioned exists in cli/main.go."
+ },
+ {
+  "label": "good",
+  "kind": "short-precise",
+  "prompt": "Translate 'Good morning' into French, German and Italian. Return a 3-row table with columns language and translation."
+ },
+ {
+  "label": "good",
+  "kind": "short-precise",
+  "prompt": "Convert 72 degrees Fahrenheit to Celsius and show the formula. Round to one decimal."
+ },
+ {
+  "label": "good",
+  "kind": "short-precise",
+  "prompt": "List the 5 largest countries by area. Return only the names, one per line, no extra text."
+ },
+ {
+  "label": "good",
+  "kind": "short-precise",
+  "prompt": "Write a haiku about autumn rain. It must have exactly 3 lines with 5, 7 and 5 syllables."
+ },
+ {
+  "label": "good",
+  "kind": "short-precise",
+  "prompt": "Sort this list alphabetically and remove duplicates: pear, apple, fig, apple, kiwi. Return one item per line."
+ }
+]

@@ -49,3 +49,9 @@ test("final prompt is written for humans: plain sections, one code block, no XML
     assert.ok(protocol.includes(heading), heading);
   }
 });
+
+test("every run is logged with the original and final prompt", () => {
+  assert.match(protocol, /\*\*Log the run\.\*\*/);
+  assert.match(protocol, /reprompt-log\.js" --end --run/);
+  assert.match(protocol, /Run id for the log/);
+});

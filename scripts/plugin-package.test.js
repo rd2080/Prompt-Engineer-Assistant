@@ -22,18 +22,6 @@ function listFiles(dir) {
   });
 }
 
-function gateEnv(cacheDir, overrides = {}) {
-  return {
-    ...process.env,
-    REPROMPTER_AMBIENT: "1",
-    REPROMPTER_TELEMETRY: "1",
-    REPROMPTER_AMBIENT_THRESHOLD: "5",
-    REPROMPTER_AMBIENT_COOLDOWN_MIN: "15",
-    XDG_CACHE_HOME: cacheDir,
-    ...overrides,
-  };
-}
-
 test("plugin manifest matches package metadata and marketplace version", () => {
   const packageJson = readJson("package.json");
   const pluginJson = readJson("plugin/.claude-plugin/plugin.json");
@@ -96,10 +84,10 @@ test("explicit /reprompt skill remains packaged when ambient hooks are off", () 
   assert.match(fs.readFileSync(skillPath, "utf8"), /^name:\s*reprompt$/m);
 });
 
-test("plugin package includes references and prompt-gate runtime dependencies", () => {
-  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/prompt-gate.js")));
-  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/stop-gate.js")));
-  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/telemetry-store.js")));
+test("plugin package includes the hook, scorer and logger", () => {
+  for (const file of ["scorer.js", "reprompt-hook.js", "reprompt-score.js"]) {
+    assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts", file)), file);
+  }
 });
 
 test("plugin package excludes tests and packaging scripts", () => {
@@ -133,32 +121,20 @@ test("generated plugin manifest directory contains only plugin.json", () => {
   assert.deepEqual(entries, ["plugin.json"]);
 });
 
-test("generated prompt gate runs from the plugin package", () => {
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "reprompter-plugin-gate-"));
-  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/reprompter/scripts/prompt-gate.js")], {
-    input: JSON.stringify({
-      session_id: "plugin-test",
-      prompt: "uhh build a crypto dashboard, maybe coingecko data, add caching, test it too",
-    }),
-    encoding: "utf8",
-    env: gateEnv(cacheDir),
-  });
+test("generated /reprompt hook fires on /reprompt and stays silent otherwise", () => {
+  const hook = path.join(pluginRoot, "skills/reprompter/scripts/reprompt-hook.js");
+  const run = (prompt) =>
+    spawnSync(process.execPath, [hook], {
+      input: JSON.stringify({ session_id: "plugin-test", prompt }),
+      encoding: "utf8",
+      env: { ...process.env, REPROMPT_LOG: "0" },
+    });
 
-  assert.equal(result.status, 0);
-  assert.match(result.stdout, /<reprompter-ambient-gate>/);
-});
+  const on = run("/reprompt build a crypto dashboard with coingecko data");
+  assert.equal(on.status, 0);
+  assert.match(on.stdout, /RE-PROMPT PROTOCOL START/);
 
-test("generated prompt gate stays off unless REPROMPTER_AMBIENT=1", () => {
-  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "reprompter-plugin-gate-off-"));
-  const result = spawnSync(process.execPath, [path.join(pluginRoot, "skills/reprompter/scripts/prompt-gate.js")], {
-    input: JSON.stringify({
-      session_id: "plugin-test-off",
-      prompt: "uhh build a crypto dashboard, maybe coingecko data, add caching, test it too",
-    }),
-    encoding: "utf8",
-    env: gateEnv(cacheDir, { REPROMPTER_AMBIENT: "" }),
-  });
-
-  assert.equal(result.status, 0);
-  assert.equal(result.stdout, "");
+  const off = run("build a crypto dashboard with coingecko data");
+  assert.equal(off.status, 0);
+  assert.equal(off.stdout, "");
 });

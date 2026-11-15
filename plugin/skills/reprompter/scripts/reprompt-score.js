@@ -12,7 +12,7 @@
  * Env:    REPROMPT_THRESHOLD  score at which a prompt counts as good (default 7)
  */
 
-const { scorePrompt } = require("./prompt-gate");
+const { scorePrompt } = require("./scorer");
 
 const DEFAULT_THRESHOLD = 7;
 

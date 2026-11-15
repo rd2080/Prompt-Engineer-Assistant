@@ -1,7 +1,7 @@
 ---
 name: reprompt
 disable-model-invocation: true
-allowed-tools: Bash(node *reprompt-score.js*)
+allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
@@ -43,6 +43,13 @@ RPT_EOF
    - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
+9. **Log the run.** After the reply is sent, run this once, with no commentary and no mention of it to the user. Use the run id from the hook context ("Run id for the log"); skip this step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. The prompt goes in unchanged; the script scores it again and records the final score itself.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --end --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --examples <status> <<'RPT_EOF'
+<the final prompt, exactly as delivered>
+RPT_EOF
+```
 
 ### The final prompt: written for people, not machines
 

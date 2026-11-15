@@ -14,6 +14,7 @@
  */
 
 const { evaluate, thresholdFromEnv } = require("./reprompt-score");
+const { newRunId, logStart } = require("./reprompt-log");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
@@ -26,7 +27,7 @@ function readStdinSafe() {
   }
 }
 
-function buildOutput(prompt, env = process.env) {
+function buildOutput(prompt, env = process.env, runId = null) {
   const match = COMMAND.exec(String(prompt || ""));
   if (!match) return null;
 
@@ -56,6 +57,7 @@ function buildOutput(prompt, env = process.env) {
       : "The prompt is below the target. Ask questions in rounds until the script score reaches the target. Every round must include the option to skip the rest and proceed with assumptions.",
     "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
+    ...(runId ? [`Run id for the log: ${runId}`] : []),
   ].join("\n");
 
   return {
@@ -70,7 +72,16 @@ if (require.main === module) {
   try {
     const raw = readStdinSafe();
     const payload = raw.trim() ? JSON.parse(raw) : {};
-    const output = buildOutput(payload.prompt);
+    const runId = newRunId();
+    const output = buildOutput(payload.prompt, process.env, runId);
+    if (output) {
+      try {
+        const request = (COMMAND.exec(String(payload.prompt || ""))[1] || "").trim();
+        if (request) logStart(runId, request);
+      } catch {
+        /* logging must never block the prompt */
+      }
+    }
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch {
     /* fail-soft and silent */

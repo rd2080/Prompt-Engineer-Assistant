@@ -1,0 +1,82 @@
+[
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "help me with my project"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "write a cover letter"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "make this code better"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "create a presentation about our company or whatever"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "I need a script that automates things at work, make it robust and good"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "fix my website it looks bad"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "write tests"
+ },
+ {
+  "label": "weak",
+  "kind": "holdout",
+  "prompt": "come up with ideas for a startup, something with AI maybe"
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Write a bash script scripts/rotate_logs.sh that compresses files in /var/log/app/ older than 7 days with gzip and deletes archives older than 30 days. It must not touch files outside /var/log/app/. Print one line per action. Verify with a dry-run flag --dry-run that prints actions but changes nothing; the script should exit 0 on success."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Create a one-page weekly status report template for a 6-person engineering team. Sections: ## Done, ## In progress, ## Blocked, ## Next week. Each section must allow at most 5 bullets. Do not include any metrics other than story points. Check that the template fits on one printed page."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Convert the CSV file data/sales_2025.csv into JSON. Each row becomes an object with keys taken from the header. Numbers must be numbers, not strings. Skip rows where the amount column is empty. Verify that the JSON array length equals the CSV row count minus the header and skipped rows."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Explain how HTTP caching works to a junior developer in under 300 words. First describe Cache-Control, then ETag, finally a short example with two requests. Use no more than one analogy. Check that the headers max-age and no-store are each mentioned once."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Fix the off-by-one error in pagination in app/lib/paginate.py: page 2 with page_size 10 should return items 10 to 19 but returns 11 to 20. Do not change the function name paginate(). Add a regression test in tests/test_paginate.py that must fail before the fix and pass after it."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Write a product description for a stainless steel water bottle, 750 ml. Exactly 3 sentences. Must mention that it keeps drinks cold for 24 hours. Never use exclamation marks. The tone should be calm. Check that there are exactly 3 sentences."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Classify each tweet in tweets.txt as positive, negative or neutral. Output one label per line in the same order as the input. Examples:\nI love this phone -> positive\nBattery died in an hour -> negative\nIt arrived Tuesday -> neutral\nVerify that the output has the same number of lines as the input."
+ },
+ {
+  "label": "good",
+  "kind": "holdout",
+  "prompt": "Add input validation to the signup form in src/components/SignupForm.tsx. Email must match a basic email pattern, the password must be at least 12 characters, and the confirm field must match. Show an inline error under each field. Do not use any new libraries. Add 3 Jest tests, one per rule, which must pass."
+ }
+]
