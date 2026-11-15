@@ -21,6 +21,10 @@ claude --plugin-dir ./plugin
 
 or add this repository as a plugin marketplace and install `reprompter`.
 
+## Dashboard
+
+`dashboard/reprompt-dashboard.html` is a single page (no build step) that charts your runs. Open it in a browser, then pick `~/.reprompter/reprompt-log.jsonl` (or drop it on the page). It only reads the file; nothing leaves your machine. Use "Load sample data" to preview it. It was built from a prompt written by `/reprompt`.
+
 ## Tests
 
 ```bash
