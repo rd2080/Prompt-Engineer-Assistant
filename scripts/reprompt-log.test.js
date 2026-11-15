@@ -68,3 +68,53 @@ test("an unwritable log path never throws or blocks the hook", () => {
   assert.equal(res.status, 0);
   assert.match(res.stdout, /RE-PROMPT PROTOCOL START/);
 });
+
+test("round and before-use events are kept, drafts are scored, and runs join them", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  logStart("r2", "make a site", env, { sessionId: "s1", transcriptPath: "/t.jsonl" });
+  spawnSync(process.execPath, [cli, "--event", "round", "--run", "r2"], {
+    input: JSON.stringify({ round: 1, questions: [{ question: "Which stack?", options: ["HTML", "React"] }], answers: ["HTML"], draft: "## Task\nBuild a one-page site.\n- Must work on a phone." }),
+    env,
+  });
+  spawnSync(process.execPath, [cli, "--event", "before-use", "--run", "r2"], {
+    input: JSON.stringify({ examplesStatus: "Not needed (zero-shot)", assumptions: [], stillWeak: ["constraints"] }),
+    env,
+  });
+  logEnd("r2", { rounds: 1, skipped: false, technique: "zero-shot", techniqueReason: "common task", examples: "none" }, "## Task\nBuild a one-page site.", env);
+
+  const [run] = joinRuns(readEvents(env));
+  assert.equal(run.sessionId, "s1");
+  assert.equal(run.transcriptPath, "/t.jsonl");
+  assert.ok(Array.isArray(run.weakest) && run.weakest.length > 0);
+  assert.equal(run.roundDetails.length, 1);
+  assert.equal(run.roundDetails[0].answers[0], "HTML");
+  assert.equal(typeof run.roundDetails[0].draftScore, "number");
+  assert.deepEqual(run.beforeUse.stillWeak, ["constraints"]);
+  assert.equal(run.techniqueReason, "common task");
+  assert.equal(typeof run.durationMs, "number");
+  assert.ok(run.dimensionsAfter);
+  assert.match(formatRuns([run]), /Round 1: draft score/);
+});
+
+test("non-JSON event text is kept instead of lost", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  spawnSync(process.execPath, [cli, "--event", "note", "--run", "r3"], { input: "plain words", env });
+  assert.equal(readEvents(env)[0].text, "plain words");
+});
+
+test("hook also records session, folder and transcript path", () => {
+  const env = tmpEnv();
+  const hook = path.join(__dirname, "reprompt-hook.js");
+  spawnSync(process.execPath, [hook], {
+    input: JSON.stringify({ prompt: "/reprompt fix it", session_id: "sess9", cwd: "/p", transcript_path: "/x/y.jsonl" }),
+    encoding: "utf8",
+    env,
+  });
+  const [start] = readEvents(env);
+  assert.equal(start.sessionId, "sess9");
+  assert.equal(start.cwd, "/p");
+  assert.equal(start.transcriptPath, "/x/y.jsonl");
+  assert.equal(start.command, "/reprompt");
+});

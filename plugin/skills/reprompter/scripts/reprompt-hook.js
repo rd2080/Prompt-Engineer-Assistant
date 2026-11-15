@@ -19,6 +19,23 @@ const { newRunId, logStart } = require("./reprompt-log");
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
 
+function pluginVersion() {
+  try {
+    const dir = __dirname;
+    for (const rel of ["../../../.claude-plugin/plugin.json", "../package.json"]) {
+      try {
+        return JSON.parse(require("node:fs").readFileSync(require("node:path").join(dir, rel), "utf8")).version;
+      } catch {
+        /* try the next location */
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return undefined;
+}
+const PLUGIN_VERSION = pluginVersion();
+
 function readStdinSafe() {
   try {
     return require("node:fs").readFileSync(0, "utf8");
@@ -77,7 +94,16 @@ if (require.main === module) {
     if (output) {
       try {
         const request = (COMMAND.exec(String(payload.prompt || ""))[1] || "").trim();
-        if (request) logStart(runId, request);
+        if (request) {
+          logStart(runId, request, process.env, {
+            sessionId: payload.session_id,
+            cwd: payload.cwd,
+            transcriptPath: payload.transcript_path,
+            permissionMode: payload.permission_mode,
+            command: String(payload.prompt || "").trim().split(/\s+/)[0],
+            pluginVersion: PLUGIN_VERSION,
+          });
+        }
       } catch {
         /* logging must never block the prompt */
       }

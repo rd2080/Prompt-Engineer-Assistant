@@ -7,15 +7,26 @@
  * One JSON line per event in a file on this machine. Nothing is sent anywhere.
  * The prompt text IS stored here on purpose: the point is to read it again.
  *
- * Events (one run = one start + one end, joined by runId):
- *   start  written by the hook: original prompt, starting score
- *   end    written by the model at the end: final prompt, final score (computed
- *          here, from the text), question rounds, skipped, technique, examples
+ * Events (one run = one start, any number of round/before-use events, one end,
+ * all joined by runId):
+ *   start       written by the hook: original prompt, starting score, per-dimension
+ *               scores, weakest, session id, working folder, transcript path
+ *   round       written by the model after each question round: the questions
+ *               asked (with options), the user's answers, the re-scored draft
+ *   before-use  written by the model just before the final reply: examples
+ *               status, assumptions, still-weak notes, closing question
+ *   end         written by the model at the end: final prompt, final score and
+ *               per-dimension scores (computed here, from the text), rounds,
+ *               skipped, technique and its reason, examples, duration
+ * More event kinds can be added with --event; unknown kinds are kept as they are.
  *
  * Usage:
  *   node reprompt-log.js --end --run <id> --rounds 2 --skipped no \
- *        --technique few-shot --examples approved <<'RPT_EOF'
+ *        --technique few-shot --technique-reason "<why>" --examples approved <<'RPT_EOF'
  *   <final prompt text>
+ *   RPT_EOF
+ *   node reprompt-log.js --event round --run <id> <<'RPT_EOF'
+ *   {"questions":[...],"answers":[...],"draft":"<full draft>"}
  *   RPT_EOF
  *   node reprompt-log.js --show [--last 10]
  * Env: REPROMPT_LOG_PATH (file), REPROMPT_LOG=0 (turn logging off)
@@ -47,14 +58,30 @@ function appendEvent(event, env = process.env) {
   return true;
 }
 
-function logStart(runId, prompt, env = process.env) {
-  const { overall, dimensions } = scorePrompt(prompt);
-  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions }, env);
+function logStart(runId, prompt, env = process.env, context = {}) {
+  const { overall, dimensions, weakest } = scorePrompt(prompt);
+  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions, weakest, ...context }, env);
 }
 
 function logEnd(runId, fields, finalPrompt, env = process.env) {
-  const scoreAfter = scorePrompt(finalPrompt).overall;
-  return appendEvent({ type: "end", runId, ...fields, finalPrompt, scoreAfter }, env);
+  const { overall, dimensions, weakest } = scorePrompt(finalPrompt);
+  const start = readEvents(env).find((e) => e.runId === runId && e.type === "start");
+  const durationMs = start && start.ts ? Date.now() - Date.parse(start.ts) : undefined;
+  return appendEvent(
+    { type: "end", runId, ...fields, finalPrompt, scoreAfter: overall, dimensionsAfter: dimensions, weakestAfter: weakest, durationMs },
+    env
+  );
+}
+
+// Free-form event (a question round, the "Before you use this" notes, ...).
+// If the payload carries a full draft, it is scored here too, never by the model.
+function logEvent(runId, kind, payload, env = process.env) {
+  const extra = {};
+  if (payload && typeof payload.draft === "string" && payload.draft.trim()) {
+    const { overall, dimensions, weakest } = scorePrompt(payload.draft);
+    Object.assign(extra, { draftScore: overall, draftDimensions: dimensions, draftWeakest: weakest });
+  }
+  return appendEvent({ type: kind, runId, ...payload, ...extra }, env);
 }
 
 function readEvents(env = process.env) {
@@ -80,8 +107,11 @@ function joinRuns(events) {
   const runs = new Map();
   for (const event of events) {
     const run = runs.get(event.runId) || { runId: event.runId };
-    if (event.type === "start") Object.assign(run, { ts: event.ts, prompt: event.prompt, scoreBefore: event.scoreBefore });
-    if (event.type === "end") Object.assign(run, event, { type: undefined });
+    if (event.type === "start") Object.assign(run, event, { type: undefined });
+    else if (event.type === "end") Object.assign(run, event, { type: undefined });
+    else if (event.type === "round") (run.roundDetails = run.roundDetails || []).push(event);
+    else if (event.type === "before-use") run.beforeUse = event;
+    else (run.otherEvents = run.otherEvents || []).push(event);
     runs.set(event.runId, run);
   }
   return [...runs.values()];
@@ -100,6 +130,10 @@ function formatRuns(runs) {
       } else {
         lines.push(`Score: ${run.scoreBefore} -> (run not finished or not logged)`);
       }
+      for (const [n, round] of (run.roundDetails || []).entries()) {
+        lines.push(`Round ${n + 1}: draft score ${round.draftScore ?? "?"}; ${(round.questions || []).length} question(s), ${(round.answers || []).length} answer(s)`);
+      }
+      if (run.beforeUse) lines.push(`Before-use notes recorded (examples: ${run.beforeUse.examplesStatus || "?"}, assumptions: ${(run.beforeUse.assumptions || []).length})`);
       return lines.join("\n");
     })
     .join("\n\n----\n\n");
@@ -110,7 +144,7 @@ function argValue(args, name) {
   return i === -1 ? undefined : args[i + 1];
 }
 
-module.exports = { logPath, enabled, newRunId, appendEvent, logStart, logEnd, readEvents, joinRuns, formatRuns };
+module.exports = { logPath, enabled, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
 
 if (require.main === module) {
   try {
@@ -120,6 +154,19 @@ if (require.main === module) {
       let runs = joinRuns(readEvents());
       if (last > 0) runs = runs.slice(-last);
       process.stdout.write(runs.length ? `${formatRuns(runs)}\n` : "No /reprompt runs logged yet.\n");
+    } else if (args.includes("--event")) {
+      const runId = argValue(args, "--run");
+      const kind = argValue(args, "--event");
+      const raw = fs.readFileSync(0, "utf8").trim();
+      if (runId && kind && raw) {
+        let payload;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          payload = { text: raw }; // keep the text even if it is not valid JSON
+        }
+        logEvent(runId, kind, payload && typeof payload === "object" && !Array.isArray(payload) ? payload : { value: payload });
+      }
     } else if (args.includes("--end")) {
       const runId = argValue(args, "--run");
       const finalPrompt = fs.readFileSync(0, "utf8").replace(/\s+$/, "");
@@ -130,6 +177,7 @@ if (require.main === module) {
             rounds: Number(argValue(args, "--rounds")) || 0,
             skipped: argValue(args, "--skipped") === "yes",
             technique: argValue(args, "--technique") || "unknown",
+            techniqueReason: argValue(args, "--technique-reason") || undefined,
             examples: argValue(args, "--examples") || "unknown",
           },
           finalPrompt

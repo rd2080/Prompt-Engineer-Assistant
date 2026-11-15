@@ -36,6 +36,13 @@ RPT_EOF
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
 3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
 4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
+   After each round, log it as a silent step with no commentary, in the same shell call as the score script when you can. Use the run id from the hook context; skip it if there is none. Record everything: each question with its options, the user's answers word for word, and the full draft you just scored. The script scores the draft itself.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --event round --run <run id> <<'RPT_EOF'
+{"round": <n>, "questions": [{"question": "...", "options": ["...", "..."]}], "answers": ["..."], "skipChosen": false, "draft": "<the full draft you just scored>"}
+RPT_EOF
+```
 5. **The user can always skip.** The closing question of every round is: "Keep answering questions?" with the choices "Keep going" and "Skip the rest and use assumptions". If the user picks skip, or clearly asks to stop ("skip", "proceed", "that is all I know"), stop asking. A short or vague answer such as "just make it good" is NOT a skip: score the draft again and ask the next round. Fill every remaining gap with a sensible assumption, and list each one plainly in the final message under "Assumptions I made because you skipped questions". Assumptions are allowed only after a skip, never instead of asking.
 6. **Choose the technique.** Decide zero-shot, one-shot or few-shot, and print one line in exactly this form for every run: `Technique: <zero-shot | one-shot | few-shot> - <one-sentence reason>`.
    - **Zero-shot** (instructions only): the task is common and the instructions fully define the output.
@@ -43,10 +50,13 @@ RPT_EOF
    - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
-9. **Log the run, then reply.** Just before you send the final reply, run this once as a silent step, with no commentary. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. The script scores the text itself and records the final score.
+9. **Log the run, then reply.** Just before you send the final reply, run these two commands in one shell call as a silent step, with no commentary. The first records the "Before you use this" notes, the second records the final prompt. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. The script scores the text itself and records the final score.
 
 ```bash
-node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --end --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --examples <status> <<'RPT_EOF'
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --event before-use --run <run id> <<'RPT_EOF'
+{"examplesStatus": "<status as shown to the user>", "assumptions": ["..."], "stillWeak": ["..."], "closingQuestion": "<the closing question you asked>"}
+RPT_EOF
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --end --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --technique-reason "<your one-sentence reason>" --examples <status> <<'RPT_EOF'
 <the final prompt, exactly as it will be delivered>
 RPT_EOF
 ```
