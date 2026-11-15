@@ -19,3 +19,6 @@ reprompter-skill.zip
 # Python bytecode cache; check scripts create it inside plugin/
 __pycache__/
 *.pyc
+
+# Live model test results (contain prompts and transcripts)
+test-results/
