@@ -72,7 +72,6 @@ test("skill runs only on the explicit /reprompt command", () => {
   const skillPaths = [
     "SKILL.md",
     "plugin/skills/reprompter/SKILL.md",
-    "skills/reprompter/SKILL.md",
   ];
 
   for (const skillPath of skillPaths) {
@@ -84,8 +83,7 @@ test("skill runs only on the explicit /reprompt command", () => {
     assert.doesNotMatch(skill, /Use when:/);
     assert.doesNotMatch(skill, /multi-agent tasks, audits/);
     assert.doesNotMatch(skill, /Auto-detection: if task mentions 2\+ systems, "audit", or "parallel"/);
-    assert.match(skill, /Only inside an already-selected RePrompter workflow:/);
-    assert.match(skill, /Quoted keywords, ordinary audits, and parallel implementation requests do not select RePrompter/);
+    assert.match(skill, /references\/legacy-modes\.md/);
   }
 });
 

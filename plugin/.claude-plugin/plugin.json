@@ -1,6 +1,6 @@
 {
   "name": "reprompter",
-  "description": "Prompt engineering skill for Claude Code, OpenClaw, Codex, Grok CLI, and Hermes Agent",
+  "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
   "version": "13.3.1",
   "author": {
     "name": "AytuncYildizli"
