@@ -70,7 +70,7 @@ function claude(prompt, sessionId, cwd, env) {
   return { text: parts.join("\n\n"), sessionId: sid, error };
 }
 
-function runScenario(name, turns) {
+function runScenario(name, turns, id = name) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "live-cwd-"));
   const logPath = path.join(cwd, ".log", "log.jsonl");
   const env = { ...process.env, REPROMPT_LOG: "1", REPROMPT_LOG_PATH: logPath };
@@ -83,8 +83,8 @@ function runScenario(name, turns) {
     if (r.error && !r.text) break;
   }
   const filesLeft = fs.readdirSync(cwd).filter((f) => f !== ".log");
-  fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify({ model, replies, filesLeft }, null, 1));
-  return { name, replies, filesLeft, runs: joinRuns(readEvents(env)) };
+  fs.writeFileSync(path.join(outDir, `${id}.json`), JSON.stringify({ model, replies, filesLeft }, null, 1));
+  return { name, id, replies, filesLeft, runs: joinRuns(readEvents(env)) };
 }
 
 function checks(s) {
@@ -112,7 +112,7 @@ function checks(s) {
   if (block) {
     for (const h of ["## Role", "## Task", "## Rules", "## Output format", "## How to check it works"]) check(`prompt has ${h}`, block.includes(h));
     check("prompt has no XML tag pairs", !/<([a-z][a-z0-9_-]*)>[\s\S]*?<\/\1>/i.test(block));
-    const summary = /Score:\s*[\d.]+\s*->\s*([\d.]+)\s*\/\s*10/.exec(last);
+    const summary = /Score:\s*[\d.]+(?:\s*\/\s*10)?\s*->\s*([\d.]+)\s*\/\s*10/.exec(last);
     const reported = summary ? Number(summary[1]) : undefined;
     const actual = scorePrompt(block).overall;
     check("reported final score equals script score of the delivered prompt", reported === actual, `reported=${reported} script=${actual}`);
@@ -138,6 +138,28 @@ function checks(s) {
 }
 
 let failed = 0;
+const SAMPLE = process.argv.includes("--sample");
+if (SAMPLE) {
+  // Larger sample: node tests/live-model-check.js <model> <out> --sample [--shard 1/4]
+  // Each case is one scripted conversation; the cases come from tests/fixtures/live-sample-cases.json.
+  let cases = require("./fixtures/live-sample-cases.json");
+  const shardArg = process.argv[process.argv.indexOf("--shard") + 1];
+  if (process.argv.includes("--shard") && /^\d+\/\d+$/.test(shardArg)) {
+    const [k, n] = shardArg.split("/").map(Number);
+    cases = cases.filter((_, i) => i % n === k - 1);
+  }
+  const summary = { model, cases: cases.length, failedCases: [], checkFailures: {} };
+  for (const c of cases) {
+    const s = runScenario(c.mode, c.turns, c.id);
+    const bad = checks(s).filter((r) => !r.ok);
+    console.log(`[${model}] ${c.id} (${c.mode}, ${c.category}): ${bad.length ? `FAIL ${bad.map((b) => b.label).join("; ")}` : "ok"}`);
+    if (bad.length) summary.failedCases.push({ id: c.id, mode: c.mode, failed: bad.map((b) => b.label) });
+    for (const b of bad) summary.checkFailures[b.label] = (summary.checkFailures[b.label] || 0) + 1;
+  }
+  fs.writeFileSync(path.join(outDir, "summary.json"), JSON.stringify(summary, null, 1));
+  console.log(`\n[${model}] SAMPLE DONE: ${cases.length - summary.failedCases.length}/${cases.length} cases passed every check. CHECK summary in ${outDir}/summary.json`);
+  process.exit(summary.failedCases.length ? 1 : 0);
+}
 for (const [name, turns] of Object.entries(SCENARIOS)) {
   if (ONLY.length && !ONLY.includes(name)) continue;
   const s = runScenario(name, turns);

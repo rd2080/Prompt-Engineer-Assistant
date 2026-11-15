@@ -1,0 +1,583 @@
+[
+ {
+  "id": "c01",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a script that renames my photos",
+   "Python 3.11 on macOS. Rename every .jpg in a folder to YYYY-MM-DD_HHMM_<n>.jpg using the EXIF date, falling back to file modified time. Never overwrite a file; add a numeric suffix on clashes. Add a --dry-run flag. I will check it on a temp folder with 6 photos, two sharing a timestamp; all 6 names must be unique.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c02",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt add login to my app",
+   "Node 20 with Express and a Postgres users table. Email and password login with bcrypt, a session cookie that is httpOnly and lasts 7 days, and a POST /login route. Do not add OAuth. Must lock an account for 15 minutes after 5 failed attempts. I will check it with 3 Jest tests: valid login, wrong password, lockout.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c03",
+  "category": "coding",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt fix my slow query",
+   "It is for a general audience. Just make it good.",
+   "PostgreSQL 15. The query joins orders (2M rows) to customers and filters by created_at in the last 30 days. It takes 9 seconds. Suggest indexes and a rewritten query. Do not change table schemas other than adding indexes. Verify with EXPLAIN ANALYZE showing under 500 ms on the same data.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c04",
+  "category": "coding",
+  "mode": "skip",
+  "turns": [
+   "/reprompt make a todo app",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c05",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write unit tests for my code",
+   "Python project using pytest. The module is src/billing/invoice.py with functions total(), apply_tax() and format_invoice(). Cover normal cases, empty invoices and negative amounts. Aim for at least 90 percent line coverage. Do not modify the source. I will check by running pytest --cov and it must report 90 percent or more.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c06",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt convert my csv to json",
+   "A CSV with a header row and 50,000 rows, columns id, name, signup_date, plan. Output newline-delimited JSON, one object per row, id as a number and signup_date as ISO 8601. Skip rows with an empty id. Python, streaming, must not load the whole file in memory. I will check that the output line count equals the input rows minus skipped ones.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c07",
+  "category": "coding",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt refactor this function",
+   "It is for a general audience. Just make it good.",
+   "A 120-line JavaScript function processOrder in src/orders.js that mixes validation, pricing and email sending. Split it into three functions with the same behaviour. Do not change its public name or return value. Existing tests in src/orders.test.js must still pass, and no function may be longer than 40 lines.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c08",
+  "category": "coding",
+  "mode": "skip",
+  "turns": [
+   "/reprompt build a REST API",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c09",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt dockerize my project",
+   "A Node 20 web app with a build step (npm run build) that serves from dist/ on port 3000. Write a multi-stage Dockerfile and a .dockerignore. The final image must be based on node:20-alpine and run as a non-root user. I will check that the final image is under 200 MB and that docker run serves a 200 on port 3000.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c10",
+  "category": "coding",
+  "mode": "answer",
+  "turns": [
+   "/reprompt set up CI for my repo",
+   "GitHub Actions for a Python 3.11 repo: on every pull request run ruff, mypy and pytest on Ubuntu, cache pip, and fail if coverage is under 80 percent. Do not deploy anything. I will check it by opening a test pull request; the workflow must show three passing jobs.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c11",
+  "category": "writing",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt write a blog post about productivity",
+   "It is for a general audience. Just make it good.",
+   "A 700-word post for software engineers about protecting focus time. Sections: Why meetings fragment the day, Three calendar rules, A one-week experiment. Friendly, plain tone, no hype. Never claim medical benefits. Include at least two concrete numbers. I will check that each section has at least one example and the total is within 650 to 750 words.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c12",
+  "category": "writing",
+  "mode": "skip",
+  "turns": [
+   "/reprompt write an email to my boss",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c13",
+  "category": "writing",
+  "mode": "answer",
+  "turns": [
+   "/reprompt create a product description",
+   "For a stainless steel 750 ml water bottle that keeps drinks cold for 24 hours. For an online store. Exactly 3 sentences, calm tone, no exclamation marks. Must mention the 24-hour figure and the lid that does not leak. I will check there are exactly 3 sentences.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c14",
+  "category": "writing",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a cover letter",
+   "For a data analyst role at a logistics company, 4 years of SQL and Tableau experience, one project that cut report time by 40 percent. One page, under 300 words, confident but not boastful. Do not invent employers. I will check the word count and that the 40 percent figure appears once.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c15",
+  "category": "writing",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt summarize this article",
+   "It is for a general audience. Just make it good.",
+   "A 3,000-word article on remote work and productivity that I will paste in. Give 5 bullet points under 20 words each, then one sentence on the main takeaway. Do not add opinions. I will check that every number in the summary appears in the article.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c16",
+  "category": "writing",
+  "mode": "skip",
+  "turns": [
+   "/reprompt write a speech",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c17",
+  "category": "writing",
+  "mode": "answer",
+  "turns": [
+   "/reprompt improve my resume bullets",
+   "Five bullets from a marketing manager resume that I will paste. Rewrite each as: action verb, what was done, measurable result. Keep each under 25 words. Do not invent numbers; mark missing ones with [add number]. I will check every bullet starts with a verb.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c18",
+  "category": "analysis",
+  "mode": "answer",
+  "turns": [
+   "/reprompt analyze my sales data",
+   "A CSV with columns date, region, product, units, revenue for 2025. Find the top 3 products by revenue, the region with the fastest growth, and any month that dropped more than 15 percent. Show results as a table plus 3 sentences of explanation. Do not predict future sales. I will check the numbers against a pivot table.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c19",
+  "category": "analysis",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt compare two frameworks",
+   "It is for a general audience. Just make it good.",
+   "Compare React and Svelte for a small team building an internal dashboard. Criteria: learning curve, performance, ecosystem and hiring. A table with a score from 1 to 5 per criterion and a one-sentence reason each, then a recommendation under 60 words. Do not include Vue. I will check that every criterion has a score and a reason.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c20",
+  "category": "analysis",
+  "mode": "skip",
+  "turns": [
+   "/reprompt review my business idea",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c21",
+  "category": "analysis",
+  "mode": "answer",
+  "turns": [
+   "/reprompt find problems in my contract",
+   "A 6-page freelance contract I will paste. List clauses that are unusual or risky for the freelancer: payment terms, IP ownership, termination, liability. Give clause number, why it matters and a safer wording. Do not give legal advice; end with a note to consult a lawyer. I will check each finding cites a clause number.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c22",
+  "category": "analysis",
+  "mode": "answer",
+  "turns": [
+   "/reprompt explain this error",
+   "A Python traceback: KeyError: 'user_id' raised in handlers/profile.py line 42 inside get_profile(). Explain the cause in plain words, give two likely fixes with code, and say how to confirm which one applies. Under 250 words. I will check that the fixes mention a missing key and use dict.get or validation.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c23",
+  "category": "planning",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt plan a trip to japan",
+   "It is for a general audience. Just make it good.",
+   "10 days in Japan in April for two adults, budget 4,000 dollars excluding flights, interested in food and temples, no rental car. First list the route by city and nights, then a day-by-day outline, finally a packing checklist. Must include one day trip. I will check that the nights add up to 10 and the daily costs fit the budget.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c24",
+  "category": "planning",
+  "mode": "skip",
+  "turns": [
+   "/reprompt make a workout plan",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c25",
+  "category": "planning",
+  "mode": "answer",
+  "turns": [
+   "/reprompt help me learn spanish",
+   "A 12-week plan from zero to basic conversation, 30 minutes a day, free resources only. Weekly goals, one speaking task per week, and a test at weeks 4, 8 and 12. Do not require paid apps. I will check there are 12 weekly goals and 3 tests.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c26",
+  "category": "planning",
+  "mode": "answer",
+  "turns": [
+   "/reprompt organize my wedding",
+   "A 12-month checklist for a 100-guest wedding in Ontario with a 25,000 dollar budget. Group by month, with the task, who is responsible (me, partner, vendor) and the cost estimate. Do not include honeymoon planning. I will check that the estimates sum to no more than 25,000.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c27",
+  "category": "planning",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt create a study schedule",
+   "It is for a general audience. Just make it good.",
+   "For the CPA exam in 16 weeks, 12 hours a week, four sections with Financial Reporting weakest. A weekly table with hours per section and a practice-exam week every fourth week. Do not schedule more than 3 hours on any weekday. I will check the weekly hours add up to 12.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c28",
+  "category": "data",
+  "mode": "skip",
+  "turns": [
+   "/reprompt extract info from emails",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c29",
+  "category": "data",
+  "mode": "answer",
+  "turns": [
+   "/reprompt clean my spreadsheet",
+   "An Excel export with duplicate rows, mixed date formats and phone numbers with spaces and dashes. Remove exact duplicate rows, convert all dates to YYYY-MM-DD and phone numbers to digits only. Keep the original file untouched and write a new one. I will check the row count drops by the number of duplicates and no date is left in another format.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c30",
+  "category": "data",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a sql query for reports",
+   "PostgreSQL 15 with tables customers(id,name), orders(id,customer_id,total,created_at,status). Monthly revenue for 2025 per customer for the top 10 customers, excluding status refunded. Columns: month, name, revenue, sorted by month then revenue descending. I will check there are at most 120 rows and no refunded orders are counted.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c31",
+  "category": "data",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt make a chart of my data",
+   "It is for a general audience. Just make it good.",
+   "A CSV of daily website visits for 2025. A line chart with a 7-day moving average, labelled axes and a title, using Python and matplotlib. Save as visits.png at 1200 by 600 pixels. Mark the three highest days. I will check that the image exists, has those dimensions and shows the average line.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c32",
+  "category": "data",
+  "mode": "skip",
+  "turns": [
+   "/reprompt build a data pipeline",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c33",
+  "category": "translation",
+  "mode": "answer",
+  "turns": [
+   "/reprompt translate this text",
+   "An English product page of about 400 words into Spanish for a Mexican audience, formal usted, keep brand names and numbers unchanged. Return only the translation with the same headings. I will check that all numbers and brand names match the original.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c34",
+  "category": "translation",
+  "mode": "answer",
+  "turns": [
+   "/reprompt localize my app strings",
+   "A JSON file of 120 UI strings in English. Translate to French (France). Keep the keys and any placeholders like {name} unchanged, and keep each string under 40 characters when possible. Output valid JSON only. I will check that the key set is identical and every placeholder survives.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c35",
+  "category": "research",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt research electric cars",
+   "It is for a general audience. Just make it good.",
+   "Compare the 2025 Tesla Model 3, Hyundai Ioniq 6 and Polestar 2 for a family in Canada: range in winter, price, charging speed and warranty. A table, then a recommendation under 80 words. Say which numbers are estimates. Do not include SUVs. I will check each cell is filled and sources are named.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c36",
+  "category": "research",
+  "mode": "skip",
+  "turns": [
+   "/reprompt find out about the rag technique",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c37",
+  "category": "research",
+  "mode": "answer",
+  "turns": [
+   "/reprompt summarize recent news on ai regulation",
+   "The EU AI Act and the US state laws from the last 12 months. Five bullets, each with date, who is affected and one practical impact for a small software company. Say when information may be out of date. I will check each bullet has a date.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c38",
+  "category": "business",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a business plan",
+   "For a small mobile coffee cart in Toronto. Sections: Summary, Customers, Costs, Pricing, 12-month cash flow. A one-page plan with a cost table. Assume a 15,000 dollar start-up budget. Do not include franchise options. I will check that the 12-month cash flow table sums correctly.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c39",
+  "category": "business",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt draft a job description",
+   "It is for a general audience. Just make it good.",
+   "Senior backend engineer, remote in Canada, Go and PostgreSQL, 6+ years. Sections: About us, What you will do, What we need, Nice to have, Pay range (140 to 170 thousand CAD). Under 400 words, inclusive language. Do not use the words ninja or rockstar. I will check that the pay range is stated.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c40",
+  "category": "business",
+  "mode": "skip",
+  "turns": [
+   "/reprompt create a marketing plan",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c41",
+  "category": "business",
+  "mode": "answer",
+  "turns": [
+   "/reprompt prepare for a negotiation",
+   "I will negotiate a 12 percent raise with my manager next week, 3 years in the role, I led two launches. Give an opening line, three arguments with evidence prompts, two likely objections with replies, and a fallback offer. Under 400 words. Do not suggest threatening to quit. I will check there are exactly three arguments.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c42",
+  "category": "business",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a faq",
+   "For a meal-prep delivery service in Vancouver: delivery days, cancellation, allergies, pricing and refunds. 10 questions with answers under 50 words each. Friendly and accurate, never promise anything about allergies beyond reading the label. I will check there are 10 questions and none exceeds 50 words in the answer.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c43",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt classify my support tickets",
+   "Labels: billing, bug, feature_request, account_access. Input is one ticket per line in tickets.txt, output is one label per line in the same order. I have no real examples, please draft them.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c44",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt tag my customer feedback by sentiment",
+   "Labels: positive, negative, neutral, mixed. Input is a CSV column called comment, output adds a sentiment column. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c45",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt sort my emails into folders",
+   "Folders: urgent, newsletters, receipts, personal, other. Input is the subject plus the first 200 characters of each email. Output is one folder name per email. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c46",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt detect spam in comments",
+   "Labels: spam, not_spam, unsure. Input is one blog comment per line, output is a label and a one-line reason. Be strict about links to unknown sites. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c47",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt label job postings by seniority",
+   "Labels: intern, junior, mid, senior, lead. Input is the job title and the first paragraph. Output is one label. Titles can be misleading, look at the years asked. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c48",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt extract names and dates from contracts",
+   "Fields: party_name, effective_date, end_date. Input is the first page of a contract. Output is JSON with those three fields and null when missing. Dates in ISO 8601. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c49",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt categorize expenses",
+   "Categories: travel, meals, software, office, other. Input is a transaction description and amount per line. Output is the category per line. Uber and airline lines are travel. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c50",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt grade student short answers",
+   "Scores: 0, 1 or 2 against a model answer I will provide: 2 fully correct, 1 partly, 0 wrong. Input is the answer text. Output is the score and one sentence why. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c51",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt identify the language of messages",
+   "Languages: English, French, Spanish, German, other. Input is one short message per line, possibly with mixed languages. Output is the main language per line. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c52",
+  "category": "classify",
+  "mode": "examples",
+  "turns": [
+   "/reprompt rate how urgent each bug report is",
+   "Levels: critical, high, medium, low. Input is the report title and body. Critical means data loss or an outage. Output is the level and one reason. I have no examples.",
+   "Change some: make the second example a tricky edge case and add one that mixes two labels.",
+   "Approve these examples."
+  ]
+ },
+ {
+  "id": "c53",
+  "category": "education",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt explain recursion to a beginner",
+   "It is for a general audience. Just make it good.",
+   "A 300-word explanation for a high-school student, using a real-life analogy, then a small Python example that sums a list, then one common mistake. Do not use the word stack. I will check that the analogy, the code and the mistake all appear.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ },
+ {
+  "id": "c54",
+  "category": "education",
+  "mode": "skip",
+  "turns": [
+   "/reprompt create a quiz on world war 2",
+   "Skip the rest and use assumptions. Proceed."
+  ]
+ },
+ {
+  "id": "c55",
+  "category": "education",
+  "mode": "answer",
+  "turns": [
+   "/reprompt make flashcards for biology",
+   "30 flashcards on cell biology for a first-year university course. Format: Front question, Back answer under 25 words. Cover organelles, membrane transport and cell division evenly. I will check there are 30 cards and each answer is under 25 words.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c56",
+  "category": "creative",
+  "mode": "answer",
+  "turns": [
+   "/reprompt write a short story",
+   "A 600-word science-fiction story about a lighthouse keeper on Mars. Third person, one twist at the end, no violence. Title included. I will check the length is between 550 and 650 words and the twist is in the last paragraph.",
+   "That is everything I know, skip the rest and proceed."
+  ]
+ },
+ {
+  "id": "c57",
+  "category": "creative",
+  "mode": "rounds",
+  "turns": [
+   "/reprompt come up with names for my startup",
+   "It is for a general audience. Just make it good.",
+   "10 names for an app that helps people split household chores. Short (under 10 letters), easy to spell, no existing big brands. A table with name, why it works and a possible domain. I will check there are 10 names and each is under 10 letters.",
+   "Skip the rest and proceed with assumptions."
+  ]
+ }
+]
