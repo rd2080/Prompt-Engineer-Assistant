@@ -178,3 +178,21 @@ test("--export writes SQLite and CSV copies of the log", () => {
   const runsCsv = fs.readFileSync(path.join(csv, "runs.csv"), "utf8");
   assert.match(runsCsv, /"classify, with ""quotes""\nand a newline"/);
 });
+
+test("events carry a schema version, --check flags missing pieces, export has a meta table", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  logStart("r7", "do a thing", env);
+  logEnd("r7", { rounds: 2, skipped: false, technique: "zero-shot", examples: "none" }, "## Task\nDo a thing.", env);
+  assert.ok(readEvents(env).every((e) => e.v === 2));
+  fs.appendFileSync(env.REPROMPT_LOG_PATH, "not json\n");
+  const out = spawnSync(process.execPath, [cli, "--check"], { encoding: "utf8", env }).stdout;
+  assert.match(out, /1 line\(s\) are not valid JSON/);
+  assert.match(out, /Feedback: 0 of 1/);
+  const db = path.join(path.dirname(env.REPROMPT_LOG_PATH), "m.db");
+  spawnSync(process.execPath, [cli, "--export", "--db", db], { env });
+  const { DatabaseSync } = require("node:sqlite");
+  const d = new DatabaseSync(db);
+  assert.equal(d.prepare("SELECT value FROM meta WHERE key='highestEventVersion'").get().value, "2");
+  d.close();
+});

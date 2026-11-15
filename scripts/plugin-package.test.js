@@ -30,7 +30,8 @@ test("plugin manifest matches package metadata and marketplace version", () => {
   assert.equal(pluginJson.name, "reprompter");
   assert.equal(pluginJson.description, packageJson.description);
   assert.equal(pluginJson.version, packageJson.version);
-  assert.deepEqual(pluginJson.author, { name: "AytuncYildizli" });
+  assert.deepEqual(pluginJson.author, { name: "Rajeev Daga" });
+  assert.deepEqual(marketplace.owner, { name: "Rajeev Daga" });
   assert.equal(marketplace.name, "reprompter");
   assert.equal(marketplace.plugins[0].name, "reprompter");
   assert.equal(marketplace.plugins[0].source, "./plugin");

@@ -120,7 +120,7 @@ function main() {
     name: "reprompter",
     description: packageJson.description,
     version: packageJson.version,
-    author: { name: "AytuncYildizli" },
+    author: { name: "Rajeev Daga" },
   });
 
   // One hook, UserPromptSubmit. It exits silently unless the prompt starts with
@@ -146,7 +146,7 @@ writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
 
   writeJson(MARKETPLACE_PATH, {
     name: "reprompter",
-    owner: { name: "AytuncYildizli" },
+    owner: { name: "Rajeev Daga" },
     plugins: [
       {
         name: "reprompter",

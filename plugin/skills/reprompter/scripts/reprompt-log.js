@@ -36,6 +36,7 @@
  *   RPT_EOF
  *   node reprompt-log.js --show [--last 10] [--full]   (--full prints every field, untruncated)
  *   node reprompt-log.js --feedback --run <id|last> --verdict good|ok|bad --note "..."
+ *   node reprompt-log.js --check   (health check: unfinished runs, missing decision/round/notes events, versions)
  *   node reprompt-log.js --export [--db file.db] [--csv folder]   (see reprompt-export.js)
  * Env: REPROMPT_LOG_PATH (file), REPROMPT_LOG=0 (turn logging off)
  */
@@ -72,11 +73,15 @@ function newRunId() {
   return crypto.randomBytes(4).toString("hex");
 }
 
+// Version of the event format. Events written before versioning have no "v"
+// and are treated as version 1. Bump this when a field changes meaning.
+const SCHEMA_VERSION = 2;
+
 function appendEvent(event, env = process.env) {
   if (!enabled(env)) return false;
   const file = logPath(env);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`);
+  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event })}\n`);
   return true;
 }
 
@@ -204,12 +209,47 @@ function formatRunFull(run) {
   return out.filter(Boolean).join("\n");
 }
 
+// Health check of the log: what is missing or unfinished, so gaps in tracking show up early.
+function checkLog(env = process.env, now = Date.now()) {
+  const file = logPath(env);
+  let rawLines = [];
+  try {
+    rawLines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+  } catch {
+    return [`No log file at ${file} yet.`];
+  }
+  const events = readEvents(env);
+  const runs = joinRuns(events);
+  const out = [`Log: ${file}`, `${rawLines.length} line(s), ${events.length} readable event(s), ${runs.length} run(s).`];
+  if (rawLines.length > events.length) out.push(`PROBLEM: ${rawLines.length - events.length} line(s) are not valid JSON and are ignored.`);
+  const versions = {};
+  for (const e of events) versions[e.v || 1] = (versions[e.v || 1] || 0) + 1;
+  out.push(`Event format versions: ${Object.entries(versions).map(([v, n]) => `v${v}: ${n}`).join(", ")} (current v${SCHEMA_VERSION}).`);
+  const hashes = {};
+  for (const r of runs) if (r.rulesHash) hashes[r.rulesHash] = (hashes[r.rulesHash] || 0) + 1;
+  out.push(`Rules versions seen: ${Object.keys(hashes).length ? Object.entries(hashes).map(([h, n]) => `${h} (${n} run${n > 1 ? "s" : ""})`).join(", ") : "none recorded yet"}.`);
+  const open = runs.filter((r) => !r.finalPrompt && r.ts && now - Date.parse(r.ts) > 60 * 60 * 1000);
+  if (open.length) out.push(`Unfinished runs (no end event after 1 hour): ${open.map((r) => r.runId).join(", ")}. Normal if you abandoned them.`);
+  const modern = runs.filter((r) => r.finalPrompt && r.rulesHash);
+  const noTech = modern.filter((r) => !r.techniqueDecision).map((r) => r.runId);
+  const noBefore = modern.filter((r) => !r.beforeUse).map((r) => r.runId);
+  const noRounds = modern.filter((r) => (r.rounds || 0) > 0 && !(r.roundDetails || []).length).map((r) => r.runId);
+  if (noTech.length) out.push(`PROBLEM: no technique decision logged for ${noTech.join(", ")}.`);
+  if (noBefore.length) out.push(`PROBLEM: no before-use notes logged for ${noBefore.join(", ")}.`);
+  if (noRounds.length) out.push(`PROBLEM: rounds were asked but no round details logged for ${noRounds.join(", ")}.`);
+  if (modern.length && !noTech.length && !noBefore.length && !noRounds.length) out.push(`All ${modern.length} finished run(s) with the new logging are complete.`);
+  const finished = runs.filter((r) => r.finalPrompt);
+  const rated = finished.filter((r) => r.feedback && r.feedback.length);
+  out.push(`Feedback: ${rated.length} of ${finished.length} finished run(s) have a verdict.`);
+  return out;
+}
+
 function argValue(args, name) {
   const i = args.indexOf(name);
   return i === -1 ? undefined : args[i + 1];
 }
 
-module.exports = { logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
+module.exports = { SCHEMA_VERSION, checkLog, logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
 
 if (require.main === module) {
   try {
@@ -229,6 +269,8 @@ if (require.main === module) {
       if (runId && ["good", "ok", "bad"].includes(verdict)) {
         appendEvent({ type: "feedback", runId, verdict, note: argValue(args, "--note") || "" });
       }
+    } else if (args.includes("--check")) {
+      process.stdout.write(`${checkLog().join("\n")}\n`);
     } else if (args.includes("--export")) {
       const { exportAll } = require("./reprompt-export");
       const result = exportAll(readEvents(), { db: argValue(args, "--db"), csv: argValue(args, "--csv") });

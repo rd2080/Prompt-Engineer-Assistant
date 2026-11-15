@@ -1,8 +1,9 @@
 {
   "name": "reprompter",
-  "version": "13.3.3",
+  "version": "13.3.4",
   "private": true,
   "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
+  "author": "Rajeev Daga",
   "scripts": {
     "validate:templates": "bash scripts/validate-templates.sh",
     "validate:tool-refs": "node scripts/validate-tool-refs.js",

@@ -9,7 +9,8 @@
  *   node reprompt-log.js --export                       -> ~/.reprompter/reprompt.db
  *   node reprompt-log.js --export --db runs.db --csv out/
  *
- * Tables: runs (one row per run), rounds (one row per question round),
+ * Tables: meta (export time, counts, event version), runs (one row per run),
+ * rounds (one row per question round),
  * technique_considered (one row per technique weighed), events (every raw event).
  * CSV files: runs.csv, rounds.csv, technique_considered.csv, for a spreadsheet.
  */
@@ -85,6 +86,15 @@ function writeDb(file, events, tables) {
   tables.runRows.forEach((r) => insert("runs", RUN_COLUMNS, r));
   tables.roundRows.forEach((r) => insert("rounds", ROUND_COLUMNS, r));
   tables.consideredRows.forEach((r) => insert("technique_considered", CONSIDERED_COLUMNS, r));
+  db.exec('CREATE TABLE meta ("key" TEXT, "value" TEXT)');
+  const meta = {
+    exportedAt: new Date().toISOString(),
+    runs: tables.runRows.length,
+    events: events.length,
+    highestEventVersion: Math.max(1, ...events.map((e) => e.v || 1)),
+    note: "Rebuilt from the JSONL log on every export. Edit the log, not this file.",
+  };
+  Object.entries(meta).forEach(([k, v]) => db.prepare("INSERT INTO meta VALUES (?,?)").run(k, String(v)));
   events.forEach((e, i) => db.prepare("INSERT INTO events VALUES (?,?,?,?,?)").run(i + 1, e.ts ?? null, e.type ?? null, e.runId ?? null, JSON.stringify(e)));
   db.close();
 }

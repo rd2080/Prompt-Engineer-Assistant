@@ -1,8 +1,8 @@
 {
   "name": "reprompter",
   "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
-  "version": "13.3.3",
+  "version": "13.3.4",
   "author": {
-    "name": "AytuncYildizli"
+    "name": "Rajeev Daga"
   }
 }
