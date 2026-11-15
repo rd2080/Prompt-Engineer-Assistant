@@ -1,6 +1,6 @@
 {
   "name": "reprompter",
-  "version": "13.3.1",
+  "version": "13.3.2",
   "private": true,
   "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
   "scripts": {
