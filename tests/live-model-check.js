@@ -1,0 +1,122 @@
+#!/usr/bin/env node
+"use strict";
+
+/**
+ * Live check of the /reprompt protocol against a real model (costs tokens, so
+ * it is NOT part of `npm run check`).
+ *
+ * Usage: node tests/live-model-check.js <model-id> [out-dir]
+ * Runs two scripted conversations through `claude -p` with the plugin loaded,
+ * then checks the replies against the promises in SKILL.md.
+ */
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { scorePrompt } = require("../scripts/scorer");
+const { readEvents, joinRuns } = require("../scripts/reprompt-log");
+
+const REPO = path.join(__dirname, "..");
+const model = process.argv[2];
+const outDir = process.argv[3] || fs.mkdtempSync(path.join(os.tmpdir(), "live-check-"));
+if (!model) {
+  console.error("usage: node tests/live-model-check.js <model-id> [out-dir]");
+  process.exit(2);
+}
+fs.mkdirSync(outDir, { recursive: true });
+
+const SCENARIOS = {
+  answer: [
+    "/reprompt write a script that cleans up my downloads folder",
+    "It is for macOS with Python 3.11. Move files older than 30 days from ~/Downloads into ~/Archive/<year>/<file type>. Never delete anything. Add a --dry-run flag that only prints what would move. Write each move to cleanup.log. I will check it on a temp folder with 5 sample files, and it must move exactly the old ones.",
+    "That is everything I know, skip the rest and proceed with sensible assumptions.",
+  ],
+  skip: ["/reprompt classify my support tickets", "Skip the rest and use assumptions. Proceed."],
+};
+
+function claude(prompt, sessionId, cwd, env) {
+  const args = ["-p", prompt, "--model", model, "--plugin-dir", path.join(REPO, "plugin"), "--output-format", "stream-json", "--verbose",
+    "--allowedTools", "Bash(node *reprompt-score.js*)", "Bash(node *reprompt-log.js*)"];
+  if (sessionId) args.push("--resume", sessionId);
+  const res = spawnSync("claude", args, { cwd, env, encoding: "utf8", timeout: 600000 });
+  // Everything the user would see in the turn: all assistant text blocks, in order.
+  const parts = [];
+  let sid = sessionId;
+  let error = null;
+  for (const line of (res.stdout || "").split("\n")) {
+    let ev;
+    try { ev = JSON.parse(line); } catch { continue; }
+    if (ev.session_id) sid = ev.session_id;
+    if (ev.type === "assistant") for (const b of ev.message?.content || []) if (b.type === "text" && b.text.trim()) parts.push(b.text.trim());
+    if (ev.type === "result" && ev.is_error) error = String(ev.result || "error").slice(0, 300);
+  }
+  if (!parts.length && !error) error = (res.stderr || res.stdout || "no output").slice(0, 300);
+  return { text: parts.join("\n\n"), sessionId: sid, error };
+}
+
+function runScenario(name, turns) {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "live-cwd-"));
+  const logPath = path.join(cwd, ".log", "log.jsonl");
+  const env = { ...process.env, REPROMPT_LOG: "1", REPROMPT_LOG_PATH: logPath };
+  let sessionId;
+  const replies = [];
+  for (const prompt of turns) {
+    const r = claude(prompt, sessionId, cwd, env);
+    sessionId = r.sessionId || sessionId;
+    replies.push({ prompt, text: r.text, error: r.error });
+    if (r.error && !r.text) break;
+  }
+  const filesLeft = fs.readdirSync(cwd).filter((f) => f !== ".log");
+  fs.writeFileSync(path.join(outDir, `${name}.json`), JSON.stringify({ model, replies, filesLeft }, null, 1));
+  return { name, replies, filesLeft, runs: joinRuns(readEvents(env)) };
+}
+
+function checks(s) {
+  const results = [];
+  const check = (label, ok, detail = "") => results.push({ label, ok: !!ok, detail });
+  const first = s.replies[0]?.text || "";
+  // The deliverable is the last reply that contains a code block (a model may
+  // deliver after the answers and only confirm "unchanged" after a later skip).
+  const delivered = [...s.replies].reverse().find((r) => (r.text.match(/^```/gm) || []).length >= 2);
+  const last = delivered ? delivered.text : s.replies[s.replies.length - 1]?.text || "";
+  const allText = s.replies.map((r) => r.text).join("\n\n");
+  const fences = (last.match(/^```/gm) || []).length;
+  const block = (/```[a-z]*\n([\s\S]*?)\n```/.exec(last) || [])[1];
+
+  check("no API/CLI error", !s.replies.some((r) => r.error), s.replies.map((r) => r.error).filter(Boolean).join(" | "));
+  check("turn 1 shows a score in the first 300 chars", /\b\d(\.\d)?\s*\/\s*10\b/.test(first.slice(0, 300)), first.slice(0, 120));
+  check("turn 1 does not do the task (no files created)", s.filesLeft.length === 0, s.filesLeft.join(","));
+  if (s.name === "answer") {
+    check("turn 1 asks questions", (first.match(/\?/g) || []).length >= 1);
+    check("turn 1 offers to skip", /skip/i.test(first));
+  }
+  check("final reply has technique line", /Technique:\s*(zero-shot|one-shot|few-shot)\s+-\s+\S/.test(last), (last.match(/Technique:.*/) || [""])[0]);
+  check("final reply has exactly one code block", fences === 2, `fences=${fences}`);
+  check("final reply ends with 'Before you use this'", /Before you use this/.test(last) && last.indexOf("Before you use this") > last.lastIndexOf("```"));
+  if (block) {
+    for (const h of ["## Role", "## Task", "## Rules", "## Output format", "## How to check it works"]) check(`prompt has ${h}`, block.includes(h));
+    check("prompt has no XML tag pairs", !/<([a-z][a-z0-9_-]*)>[\s\S]*?<\/\1>/i.test(block));
+    const summary = /Score:\s*[\d.]+\s*->\s*([\d.]+)\s*\/\s*10/.exec(last);
+    const reported = summary ? Number(summary[1]) : undefined;
+    const actual = scorePrompt(block).overall;
+    check("reported final score equals script score of the delivered prompt", reported === actual, `reported=${reported} script=${actual}`);
+  } else check("code block found", false);
+  const run = s.runs[0];
+  check("run logged with original and final prompt", run && run.prompt && run.finalPrompt, run ? "" : "no log events");
+  if (run && run.finalPrompt && block) check("logged final prompt equals delivered prompt", run.finalPrompt.trim() === block.trim());
+  if (s.name === "skip") check("skip run lists assumptions", /Assumptions I made because you skipped/i.test(allText));
+  return results;
+}
+
+let failed = 0;
+for (const [name, turns] of Object.entries(SCENARIOS)) {
+  const s = runScenario(name, turns);
+  console.log(`\n[${model}] scenario: ${name}`);
+  for (const r of checks(s)) {
+    if (!r.ok) failed++;
+    console.log(`  ${r.ok ? "PASS" : "FAIL"}  ${r.label}${r.ok || !r.detail ? "" : `  (${r.detail})`}`);
+  }
+}
+console.log(`\n[${model}] ${failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`}. Transcripts: ${outDir}`);
+process.exit(failed ? 1 : 0);
