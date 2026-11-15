@@ -2,15 +2,12 @@
   "name": "reprompter",
   "version": "13.3.1",
   "private": true,
-  "description": "Prompt engineering skill for Claude Code, OpenClaw, Codex, Grok CLI, and Hermes Agent",
+  "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
   "scripts": {
     "validate:templates": "bash scripts/validate-templates.sh",
     "validate:tool-refs": "node scripts/validate-tool-refs.js",
-    "package:hermes": "bash scripts/package-hermes-skill.sh",
     "package:plugin": "bash scripts/package-plugin.sh",
-    "check:hermes-package": "bash scripts/check-hermes-package.sh",
     "check:plugin-package": "bash scripts/check-plugin-package.sh",
-    "check:hermes-guard": "bash scripts/check-hermes-guard.sh",
     "test:intent-router": "node --test scripts/intent-router.test.js",
     "test:capability-policy": "node --test scripts/capability-policy.test.js",
     "test:context-builder": "node --test scripts/context-builder.test.js",
@@ -24,7 +21,6 @@
     "test:reprompt": "node --test scripts/reprompt-hook.test.js scripts/reprompt-protocol.test.js",
     "test:stop-gate": "node --test scripts/stop-gate.test.js",
     "test:run-supervisor": "node --test scripts/run-supervisor.test.js",
-    "test:hermes-package": "node --test scripts/hermes-package.test.js",
     "test:plugin-package": "node --test scripts/plugin-package.test.js",
     "test:repromptverse-runtime": "node --test scripts/repromptverse-runtime.test.js",
     "test:telemetry-schema": "node --test scripts/telemetry-schema.test.js",
@@ -48,9 +44,8 @@
     "flywheel:ingest": "node scripts/outcome-collector.js --ingest-dir",
     "flywheel:export": "node scripts/flywheel-sync.js --export",
     "flywheel:import": "node scripts/flywheel-sync.js --import",
-    "check": "npm run validate:templates && npm run validate:emitted-bodies && npm run validate:tool-refs && npm run test:intent-router && npm run test:capability-policy && npm run test:context-builder && npm run test:artifact-evaluator && npm run test:pattern-selector && npm run test:runtime-adapter && npm run test:goal-command && npm run test:workflow-command && npm run test:version-check && npm run test:prompt-gate && npm run test:reprompt && npm run test:stop-gate && npm run test:run-supervisor && npm run test:hermes-package && npm run test:plugin-package && npm run check:hermes-package && npm run check:plugin-package && npm run check:grokbot-split && npm run test:repromptverse-runtime && npm run test:telemetry-schema && npm run test:telemetry-store && npm run test:observability-report && npm run test:observability-contract && npm run test:recipe-fingerprint && npm run test:outcome-collector && npm run test:strategy-learner && npm run test:reverse-engineer && npm run test:flywheel-e2e && npm run test:flywheel-sync && npm run benchmark:swarms && npm run benchmark:provider && npm run benchmark:realworld && npm run benchmark:flywheel",
-    "validate:emitted-bodies": "node scripts/validate-emitted-bodies.js",
-    "check:grokbot-split": "bash grokbot-plugin/verify-split.sh"
+    "check": "npm run validate:templates && npm run validate:emitted-bodies && npm run validate:tool-refs && npm run test:intent-router && npm run test:capability-policy && npm run test:context-builder && npm run test:artifact-evaluator && npm run test:pattern-selector && npm run test:runtime-adapter && npm run test:goal-command && npm run test:workflow-command && npm run test:version-check && npm run test:prompt-gate && npm run test:reprompt && npm run test:stop-gate && npm run test:run-supervisor && npm run test:plugin-package && npm run check:plugin-package && npm run test:repromptverse-runtime && npm run test:telemetry-schema && npm run test:telemetry-store && npm run test:observability-report && npm run test:observability-contract && npm run test:recipe-fingerprint && npm run test:outcome-collector && npm run test:strategy-learner && npm run test:reverse-engineer && npm run test:flywheel-e2e && npm run test:flywheel-sync && npm run benchmark:swarms && npm run benchmark:provider && npm run benchmark:realworld && npm run benchmark:flywheel",
+    "validate:emitted-bodies": "node scripts/validate-emitted-bodies.js"
   },
   "repository": {
     "type": "git",

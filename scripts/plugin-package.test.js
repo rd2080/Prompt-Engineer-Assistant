@@ -99,7 +99,6 @@ test("explicit /reprompt skill remains packaged when ambient hooks are off", () 
 });
 
 test("plugin package includes references and prompt-gate runtime dependencies", () => {
-  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/references/runtime/codex-runtime.md")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/prompt-gate.js")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/stop-gate.js")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/telemetry-store.js")));

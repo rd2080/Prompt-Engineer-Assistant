@@ -16,10 +16,6 @@ jobs:
           - '24.22.1'
     steps:
       - uses: actions/checkout@v4
-        with:
-          # verify-split.sh reads the root SKILL.md blob recorded in
-          # grokbot-plugin/SPLIT-BASE, which a shallow clone may not have.
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -32,30 +28,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.23.4'
-      # Tarball path: what curl|tar users get. plugin/ and .claude-plugin/ are
-      # export-ignored, so this tree must NOT be used for plugin checks.
+      # The installable plugin must load and the /reprompt hook must fire.
       - run: |
-          mkdir -p /tmp/fresh
-          git archive HEAD | tar -x -C /tmp/fresh
-
-          test ! -e /tmp/fresh/plugin
-          test ! -e /tmp/fresh/.claude-plugin
-
-          prompt='{"session_id":"ci","prompt":"uhh build a crypto dashboard, maybe coingecko data, add caching, test it too"}'
-          off=$(printf '%s\n' "$prompt" | XDG_CACHE_HOME="$(mktemp -d)" node /tmp/fresh/scripts/prompt-gate.js)
+          node -e "for (const f of ['.claude-plugin/marketplace.json','plugin/.claude-plugin/plugin.json','plugin/hooks/hooks.json']) JSON.parse(require('node:fs').readFileSync(f,'utf8'))"
+          on=$(printf '%s\n' '{"session_id":"ci","prompt":"/reprompt build a crypto dashboard"}' | node plugin/skills/reprompter/scripts/reprompt-hook.js)
+          echo "$on" | grep "RE-PROMPT PROTOCOL"
+          off=$(printf '%s\n' '{"session_id":"ci","prompt":"build a crypto dashboard"}' | node plugin/skills/reprompter/scripts/reprompt-hook.js)
           test -z "$off"
-          printf '%s\n' "$prompt" \
-            | REPROMPTER_AMBIENT=1 XDG_CACHE_HOME="$(mktemp -d)" node /tmp/fresh/scripts/prompt-gate.js \
-            | grep reprompter-ambient-gate
-
-      # Clone path: what /plugin marketplace add users get (git clone keeps
-      # export-ignored paths). Validate manifests + gate from the checkout.
-      - run: |
-          node -e "for (const f of ['.claude-plugin/marketplace.json','plugin/.claude-plugin/plugin.json']) JSON.parse(require('node:fs').readFileSync(f,'utf8'))"
-
-          prompt='{"session_id":"ci","prompt":"uhh build a crypto dashboard, maybe coingecko data, add caching, test it too"}'
-          off=$(printf '%s\n' "$prompt" | XDG_CACHE_HOME="$(mktemp -d)" node plugin/skills/reprompter/scripts/prompt-gate.js)
-          test -z "$off"
-          printf '%s\n' "$prompt" \
-            | REPROMPTER_AMBIENT=1 XDG_CACHE_HOME="$(mktemp -d)" node plugin/skills/reprompter/scripts/prompt-gate.js \
-            | grep reprompter-ambient-gate
