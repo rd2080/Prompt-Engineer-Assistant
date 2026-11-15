@@ -1,28 +1,21 @@
 ---
 name: Bug Report
-about: Report a prompt quality issue or unexpected behavior
+about: /reprompt gave a wrong score, question or prompt
 title: '[Bug] '
 labels: bug
 assignees: ''
 ---
 
-## Rough Input
+## Rough prompt
 ```
-(paste your original rough prompt here)
-```
-
-## Generated Output
-```xml
-(paste the reprompter output here)
+(paste what you typed after /reprompt)
 ```
 
-## Expected Behavior
-What should the output have looked like?
+## What /reprompt did
+(score shown, questions asked, final prompt)
 
-## Quality Scores
-If available, paste the before/after quality scores.
+## What you expected
 
 ## Environment
-- **LLM**: Claude Code / OpenClaw / Other
-- **Reprompter version**: (check SKILL.md header)
-- **Mode**: Quick / Full Interview / Team
+- Claude model:
+- Claude Code version:
