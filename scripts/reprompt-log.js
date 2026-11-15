@@ -18,7 +18,13 @@
  *   end         written by the model at the end: final prompt, final score and
  *               per-dimension scores (computed here, from the text), rounds,
  *               skipped, technique and its reason, examples, duration
+ *   technique   written by the model with the end event: the technique it chose,
+ *               why, and each technique it considered with why it matched or not
+ *   feedback    written later, by the user or by Claude on the user's word:
+ *               verdict (good/ok/bad) and a note, via --feedback
  * More event kinds can be added with --event; unknown kinds are kept as they are.
+ * Every start event also carries rulesHash: a short hash of SKILL.md and the
+ * scorer, so runs can be grouped by which version of the rules produced them.
  *
  * Usage:
  *   node reprompt-log.js --end --run <id> --rounds 2 --skipped no \
@@ -28,7 +34,9 @@
  *   node reprompt-log.js --event round --run <id> <<'RPT_EOF'
  *   {"questions":[...],"answers":[...],"draft":"<full draft>"}
  *   RPT_EOF
- *   node reprompt-log.js --show [--last 10]
+ *   node reprompt-log.js --show [--last 10] [--full]   (--full prints every field, untruncated)
+ *   node reprompt-log.js --feedback --run <id|last> --verdict good|ok|bad --note "..."
+ *   node reprompt-log.js --export [--db file.db] [--csv folder]   (see reprompt-export.js)
  * Env: REPROMPT_LOG_PATH (file), REPROMPT_LOG=0 (turn logging off)
  */
 
@@ -46,6 +54,20 @@ function enabled(env = process.env) {
   return env.REPROMPT_LOG !== "0";
 }
 
+// Short hash of the rules in force (SKILL.md plus the scorer), so a run can be
+// tied to the version of the rules that produced it. Empty string if unreadable.
+function rulesHash() {
+  try {
+    const h = crypto.createHash("sha256");
+    for (const file of [path.join(__dirname, "..", "SKILL.md"), path.join(__dirname, "scorer.js")]) {
+      h.update(fs.readFileSync(file));
+    }
+    return h.digest("hex").slice(0, 12);
+  } catch {
+    return "";
+  }
+}
+
 function newRunId() {
   return crypto.randomBytes(4).toString("hex");
 }
@@ -60,7 +82,7 @@ function appendEvent(event, env = process.env) {
 
 function logStart(runId, prompt, env = process.env, context = {}) {
   const { overall, dimensions, weakest } = scorePrompt(prompt);
-  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions, weakest, ...context }, env);
+  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions, weakest, rulesHash: rulesHash(), ...context }, env);
 }
 
 function logEnd(runId, fields, finalPrompt, env = process.env) {
@@ -80,6 +102,13 @@ function logEvent(runId, kind, payload, env = process.env) {
   if (payload && typeof payload.draft === "string" && payload.draft.trim()) {
     const { overall, dimensions, weakest } = scorePrompt(payload.draft);
     Object.assign(extra, { draftScore: overall, draftDimensions: dimensions, draftWeakest: weakest });
+    if (kind === "round") {
+      // How much this round moved the score: against the previous draft, or the starting score.
+      const before = readEvents(env).filter((e) => e.runId === runId);
+      const prev = [...before].reverse().find((e) => typeof e.draftScore === "number") || before.find((e) => e.type === "start");
+      const prevScore = prev ? (typeof prev.draftScore === "number" ? prev.draftScore : prev.scoreBefore) : undefined;
+      if (typeof prevScore === "number") Object.assign(extra, { scoreFrom: prevScore, scoreDelta: Math.round((overall - prevScore) * 10) / 10 });
+    }
   }
   return appendEvent({ type: kind, runId, ...payload, ...extra }, env);
 }
@@ -111,13 +140,16 @@ function joinRuns(events) {
     else if (event.type === "end") Object.assign(run, event, { type: undefined });
     else if (event.type === "round") (run.roundDetails = run.roundDetails || []).push(event);
     else if (event.type === "before-use") run.beforeUse = event;
+    else if (event.type === "technique") run.techniqueDecision = event;
+    else if (event.type === "feedback") (run.feedback = run.feedback || []).push(event);
     else (run.otherEvents = run.otherEvents || []).push(event);
     runs.set(event.runId, run);
   }
   return [...runs.values()];
 }
 
-function formatRuns(runs) {
+function formatRuns(runs, { full = false } = {}) {
+  if (full) return runs.map(formatRunFull).join("\n\n==========\n\n");
   return runs
     .map((run, i) => {
       const lines = [`Prompt ${i + 1}: ${run.prompt || "(not recorded)"}`];
@@ -139,12 +171,45 @@ function formatRuns(runs) {
     .join("\n\n----\n\n");
 }
 
+function block(title, value) {
+  if (value === undefined || value === null || value === "") return "";
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  return `\n[${title}]\n${text}`;
+}
+
+// Everything recorded for one run, nothing shortened.
+function formatRunFull(run) {
+  const out = [`RUN ${run.runId}  ${run.ts || ""}`];
+  const meta = { sessionId: run.sessionId, cwd: run.cwd, transcriptPath: run.transcriptPath, pluginVersion: run.pluginVersion, rulesHash: run.rulesHash, model: run.model, durationMs: run.durationMs, command: run.command };
+  out.push(block("meta", Object.fromEntries(Object.entries(meta).filter(([, v]) => v !== undefined))));
+  out.push(block("original prompt", run.prompt));
+  out.push(block(`score before ${run.scoreBefore}`, { dimensions: run.dimensions, weakest: run.weakest }));
+  for (const [n, r] of (run.roundDetails || []).entries()) {
+    out.push(`\n--- round ${r.round ?? n + 1}: draft score ${r.draftScore ?? "?"} (from ${r.scoreFrom ?? "?"}, change ${r.scoreDelta ?? "?"}) ---`);
+    out.push(block("questions", r.questions));
+    out.push(block("answers", r.answers));
+    if (r.skipChosen !== undefined) out.push(`[skip chosen] ${r.skipChosen}`);
+    out.push(block("draft", r.draft));
+    out.push(block("draft dimensions", r.draftDimensions));
+    const known = new Set(["type", "runId", "ts", "round", "questions", "answers", "skipChosen", "draft", "draftScore", "draftDimensions", "draftWeakest", "scoreFrom", "scoreDelta"]);
+    const rest = Object.fromEntries(Object.entries(r).filter(([k]) => !known.has(k)));
+    if (Object.keys(rest).length) out.push(block("other round fields", rest));
+  }
+  out.push(block("technique decision", run.techniqueDecision));
+  out.push(block("before you use this", run.beforeUse));
+  out.push(block("final prompt", run.finalPrompt));
+  out.push(block(`score after ${run.scoreAfter}`, { dimensions: run.dimensionsAfter, weakest: run.weakestAfter, technique: run.technique, techniqueReason: run.techniqueReason, rounds: run.rounds, skipped: run.skipped, examples: run.examples }));
+  out.push(block("feedback", run.feedback));
+  out.push(block("other events", run.otherEvents));
+  return out.filter(Boolean).join("\n");
+}
+
 function argValue(args, name) {
   const i = args.indexOf(name);
   return i === -1 ? undefined : args[i + 1];
 }
 
-module.exports = { logPath, enabled, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
+module.exports = { logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
 
 if (require.main === module) {
   try {
@@ -153,7 +218,21 @@ if (require.main === module) {
       const last = Number(argValue(args, "--last")) || 0;
       let runs = joinRuns(readEvents());
       if (last > 0) runs = runs.slice(-last);
-      process.stdout.write(runs.length ? `${formatRuns(runs)}\n` : "No /reprompt runs logged yet.\n");
+      process.stdout.write(runs.length ? `${formatRuns(runs, { full: args.includes("--full") })}\n` : "No /reprompt runs logged yet.\n");
+    } else if (args.includes("--feedback")) {
+      let runId = argValue(args, "--run");
+      if (runId === "last" || !runId) {
+        const runs = joinRuns(readEvents());
+        runId = runs.length ? runs[runs.length - 1].runId : undefined;
+      }
+      const verdict = argValue(args, "--verdict");
+      if (runId && ["good", "ok", "bad"].includes(verdict)) {
+        appendEvent({ type: "feedback", runId, verdict, note: argValue(args, "--note") || "" });
+      }
+    } else if (args.includes("--export")) {
+      const { exportAll } = require("./reprompt-export");
+      const result = exportAll(readEvents(), { db: argValue(args, "--db"), csv: argValue(args, "--csv") });
+      process.stdout.write(`${result.join("\n")}\n`);
     } else if (args.includes("--event")) {
       const runId = argValue(args, "--run");
       const kind = argValue(args, "--event");
@@ -178,6 +257,7 @@ if (require.main === module) {
             skipped: argValue(args, "--skipped") === "yes",
             technique: argValue(args, "--technique") || "unknown",
             techniqueReason: argValue(args, "--technique-reason") || undefined,
+            model: argValue(args, "--model") || undefined,
             examples: argValue(args, "--examples") || "unknown",
           },
           finalPrompt

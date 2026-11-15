@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 13.3.2
+  version: 13.3.3
 ---
 
 # /reprompt
@@ -48,15 +48,20 @@ RPT_EOF
    - **Zero-shot** (instructions only): the task is common and the instructions fully define the output.
    - **One-shot** (one example): the output format is unusual or strict and one example shows it better than words.
    - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
+   - **Reference material, a fourth trigger for one-shot or few-shot:** the user points to existing solutions, a template, a sample or a reference and wants it followed, copied or imitated (for example "based on solutions already in the marketplace, start with them and copy them"). Do not pick zero-shot for such a prompt. Pick one-shot for one reference and few-shot for several, and use the reference material as the examples (see step 7). Check this trigger before you settle on zero-shot, even for a build or coding task.
+   - **Weigh every technique, then choose.** For each of the three, and for the reference-material trigger, decide whether it matches and why. You record this in the log (step 9), so be honest about close calls.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
-9. **Log the run, then reply.** Just before you send the final reply, run these two commands in one shell call as a silent step, with no commentary. The first records the "Before you use this" notes, the second records the final prompt. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. The script scores the text itself and records the final score.
+9. **Log the run, then reply.** Just before you send the final reply, run these three commands in one shell call as a silent step, with no commentary. The first records how you chose the technique, the second records the "Before you use this" notes, the third records the final prompt. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. The script scores the text itself and records the final score.
 
 ```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --event technique --run <run id> <<'RPT_EOF'
+{"chosen": "<zero-shot|one-shot|few-shot>", "reason": "<your one-sentence reason>", "considered": [{"technique": "zero-shot", "matched": true, "why": "..."}, {"technique": "one-shot", "matched": false, "why": "..."}, {"technique": "few-shot", "matched": false, "why": "..."}, {"technique": "reference-material", "matched": false, "why": "..."}]}
+RPT_EOF
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --event before-use --run <run id> <<'RPT_EOF'
 {"examplesStatus": "<status as shown to the user>", "assumptions": ["..."], "stillWeak": ["..."], "closingQuestion": "<the closing question you asked>"}
 RPT_EOF
-node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --end --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --technique-reason "<your one-sentence reason>" --examples <status> <<'RPT_EOF'
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --end --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --technique-reason "<your one-sentence reason>" --examples <status> --model <your model id> <<'RPT_EOF'
 <the final prompt, exactly as it will be delivered>
 RPT_EOF
 ```

@@ -60,3 +60,12 @@ test("every run is logged with the original and final prompt", () => {
 test("a vague answer is not treated as a skip", () => {
   assert.match(protocol, /A short or vague answer such as "just make it good" is NOT a skip/);
 });
+
+test("technique step has the reference-material trigger and logs the decision", () => {
+  const protocol = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(protocol, /Reference material, a fourth trigger/);
+  assert.match(protocol, /Do not pick zero-shot for such a prompt/);
+  assert.match(protocol, /reprompt-log\.js" --event technique --run/);
+  assert.match(protocol, /reprompt-log\.js" --event round --run/);
+  assert.match(protocol, /reprompt-log\.js" --event before-use --run/);
+});

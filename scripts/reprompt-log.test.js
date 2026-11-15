@@ -118,3 +118,63 @@ test("hook also records session, folder and transcript path", () => {
   assert.equal(start.transcriptPath, "/x/y.jsonl");
   assert.equal(start.command, "/reprompt");
 });
+
+test("start records a rules hash, rounds record the score change, feedback attaches to the run", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  logStart("r4", "make a site", env);
+  spawnSync(process.execPath, [cli, "--event", "round", "--run", "r4"], {
+    input: JSON.stringify({ round: 1, questions: [], answers: [], draft: "## Task\nBuild a one-page site for a bakery.\n- Must work on a phone.\n## How to check it works\n- Passes a mobile viewport check." }),
+    env,
+  });
+  spawnSync(process.execPath, [cli, "--feedback", "--run", "last", "--verdict", "bad", "--note", "should have been few-shot"], { env });
+  const [run] = joinRuns(readEvents(env));
+  assert.match(run.rulesHash, /^[0-9a-f]{12}$/);
+  assert.equal(run.roundDetails[0].scoreFrom, run.scoreBefore);
+  assert.equal(typeof run.roundDetails[0].scoreDelta, "number");
+  assert.equal(run.feedback[0].verdict, "bad");
+  assert.match(run.feedback[0].note, /few-shot/);
+});
+
+test("--show --full prints every field untruncated", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  const long = "word ".repeat(300).trim();
+  logStart("r5", long, env);
+  spawnSync(process.execPath, [cli, "--event", "technique", "--run", "r5"], {
+    input: JSON.stringify({ chosen: "zero-shot", reason: "common task", considered: [{ technique: "few-shot", matched: false, why: "no labels" }] }),
+    env,
+  });
+  logEnd("r5", { rounds: 0, skipped: false, technique: "zero-shot", examples: "none" }, "## Task\nDo it.", env);
+  const shown = spawnSync(process.execPath, [cli, "--show", "--full"], { encoding: "utf8", env }).stdout;
+  assert.ok(shown.includes(long));
+  assert.match(shown, /\[technique decision\]/);
+  assert.match(shown, /no labels/);
+  assert.match(shown, /\[final prompt\]/);
+});
+
+test("--export writes SQLite and CSV copies of the log", () => {
+  const env = tmpEnv();
+  const cli = path.join(__dirname, "reprompt-log.js");
+  const dir = path.dirname(env.REPROMPT_LOG_PATH);
+  logStart("r6", "classify, with \"quotes\"\nand a newline", env);
+  spawnSync(process.execPath, [cli, "--event", "technique", "--run", "r6"], {
+    input: JSON.stringify({ chosen: "few-shot", reason: "labels", considered: [{ technique: "few-shot", matched: true, why: "labels" }] }),
+    env,
+  });
+  spawnSync(process.execPath, [cli, "--event", "round", "--run", "r6"], { input: JSON.stringify({ round: 1, questions: [{ question: "q" }], answers: ["a"], draft: "## Task\nx" }), env });
+  logEnd("r6", { rounds: 1, skipped: false, technique: "few-shot", examples: "approved" }, "## Task\nClassify tickets.", env);
+  const db = path.join(dir, "out.db");
+  const csv = path.join(dir, "csv");
+  const res = spawnSync(process.execPath, [cli, "--export", "--db", db, "--csv", csv], { encoding: "utf8", env });
+  assert.match(res.stdout, /1 run\(s\), 1 round\(s\)/);
+  const { DatabaseSync } = require("node:sqlite");
+  const d = new DatabaseSync(db);
+  assert.equal(d.prepare("SELECT technique FROM runs WHERE runId='r6'").get().technique, "few-shot");
+  assert.equal(d.prepare("SELECT COUNT(*) AS n FROM rounds").get().n, 1);
+  assert.equal(d.prepare("SELECT matched FROM technique_considered").get().matched, 1);
+  assert.equal(d.prepare("SELECT COUNT(*) AS n FROM events").get().n, 4);
+  d.close();
+  const runsCsv = fs.readFileSync(path.join(csv, "runs.csv"), "utf8");
+  assert.match(runsCsv, /"classify, with ""quotes""\nand a newline"/);
+});
