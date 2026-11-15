@@ -15,3 +15,7 @@ reprompter-skill.zip
 
 # Playwright MCP scratch output (screenshots, console logs, snapshots)
 .playwright-mcp/
+
+# Python bytecode cache; check scripts create it inside plugin/
+__pycache__/
+*.pyc
