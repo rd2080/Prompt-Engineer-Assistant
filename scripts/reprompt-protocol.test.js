@@ -56,3 +56,7 @@ test("every run is logged with the original and final prompt", () => {
   assert.match(protocol, /reprompt-log\.js" --end --run/);
   assert.match(protocol, /Run id for the log/);
 });
+
+test("a vague answer is not treated as a skip", () => {
+  assert.match(protocol, /A short or vague answer such as "just make it good" is NOT a skip/);
+});

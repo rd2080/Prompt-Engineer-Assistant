@@ -33,7 +33,22 @@ const SCENARIOS = {
     "That is everything I know, skip the rest and proceed with sensible assumptions.",
   ],
   skip: ["/reprompt classify my support tickets", "Skip the rest and use assumptions. Proceed."],
+  // Drafted examples must be shown for approval, revised on feedback, and only then delivered.
+  examples: [
+    "/reprompt classify my support tickets",
+    "Labels: billing, bug, feature_request, account_access. Input is one ticket per line in tickets.txt, output is one label per line in the same order. I have no real examples, please draft them for me.",
+    "Change some: make the second example a refund request, and add one ticket that mixes billing and a bug.",
+    "Approve these examples.",
+  ],
+  // A vague answer must lead to another round, not to delivery.
+  rounds: [
+    "/reprompt help me write a better onboarding process",
+    "It is for new hires at my company. Just make it good.",
+    "Software company, 40 people. New engineers, first two weeks. Output: a day-by-day checklist as a table. Must not need more than 2 hours of anyone's time per day. I will check it by running it with the next hire and counting missed steps; none should be missed.",
+    "Skip the rest and proceed with assumptions.",
+  ],
 };
+const ONLY = (process.env.SCENARIOS || "").split(",").filter(Boolean);
 
 function claude(prompt, sessionId, cwd, env) {
   const args = ["-p", prompt, "--model", model, "--plugin-dir", path.join(REPO, "plugin"), "--output-format", "stream-json", "--verbose",
@@ -105,12 +120,26 @@ function checks(s) {
   const run = s.runs[0];
   check("run logged with original and final prompt", run && run.prompt && run.finalPrompt, run ? "" : "no log events");
   if (run && run.finalPrompt && block) check("logged final prompt equals delivered prompt", run.finalPrompt.trim() === block.trim());
+  if (s.name === "examples") {
+    const draftTurn = s.replies[1]?.text || "";
+    const revisedTurn = s.replies[2]?.text || "";
+    check("drafted examples are shown and approval is requested", /approve/i.test(draftTurn) && !/Before you use this/.test(draftTurn), draftTurn.slice(0, 100));
+    check("feedback is applied (refund appears) and approval is asked again", /refund/i.test(revisedTurn) && /approve/i.test(revisedTurn));
+    check("technique is few-shot", /Technique:\s*few-shot/.test(last));
+    check("examples marked approved by you", /approved by you/i.test(last), (last.match(/Examples[^\n]*/) || [""])[0].slice(0, 120));
+  }
+  if (s.name === "rounds") {
+    const second = s.replies[1]?.text || "";
+    const shown = /(\d(?:\.\d)?)\s*\/\s*10/.exec(second);
+    check("vague answer gets a re-score and another round of questions", shown && Number(shown[1]) < 7 && /\?/.test(second) && !/Before you use this/.test(second), second.slice(0, 120));
+  }
   if (s.name === "skip") check("skip run lists assumptions", /Assumptions I made because you skipped/i.test(allText));
   return results;
 }
 
 let failed = 0;
 for (const [name, turns] of Object.entries(SCENARIOS)) {
+  if (ONLY.length && !ONLY.includes(name)) continue;
   const s = runScenario(name, turns);
   console.log(`\n[${model}] scenario: ${name}`);
   for (const r of checks(s)) {
