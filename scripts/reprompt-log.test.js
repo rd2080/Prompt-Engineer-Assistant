@@ -196,3 +196,12 @@ test("events carry a schema version, --check flags missing pieces, export has a 
   assert.equal(d.prepare("SELECT value FROM meta WHERE key='highestEventVersion'").get().value, String(SCHEMA_VERSION));
   d.close();
 });
+
+test("--finish keeps the coverage lines in the before-use event", () => {
+  const { finishFromText } = require("./reprompt-log");
+  const f = finishFromText("technique-reason: r\ncoverage: goal | covered | build a recommender\ncoverage: audience | assumed | solo developer\n=== final prompt\nhello");
+  assert.deepEqual(f.beforeUse.coverage, [
+    { item: "goal", status: "covered", source: "build a recommender" },
+    { item: "audience", status: "assumed", source: "solo developer" },
+  ]);
+});

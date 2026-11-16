@@ -470,10 +470,15 @@ function finishFromText(raw) {
     const [technique, matched, ...why] = line.split(/\s*\|\s*/);
     return { technique: (technique || "").trim(), matched: yes(matched), why: why.join(" | ").trim() };
   });
+  const coverage = (fields.coverage || []).map((line) => {
+    const [item, status, ...source] = line.split(/\s*\|\s*/);
+    return { item: (item || "").trim(), status: (status || "").trim(), source: source.join(" | ").trim() };
+  });
   return {
     reason: one(fields, "technique-reason"),
     considered,
     beforeUse: {
+      coverage,
       examplesStatus: one(fields, "examples-status"),
       assumptions: fields.assumption || [],
       stillWeak: fields["still-weak"] || [],

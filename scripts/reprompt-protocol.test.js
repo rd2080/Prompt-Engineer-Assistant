@@ -81,3 +81,13 @@ test("technique step has the reference-material trigger and logs the decision", 
   assert.match(protocol, /reprompt-log\.js" --event round --run/);
   assert.match(protocol, /examples-status:/);
 });
+
+test("the gate has floors and a coverage checklist that the score cannot override", () => {
+  assert.match(protocol, /no dimension under 4 and specificity at least 5/);
+  assert.match(protocol, /### The coverage checklist/);
+  for (const item of ["Goal", "Audience or user", "Constraints", "Output format", "Success check", "Examples or reference"]) {
+    assert.match(protocol, new RegExp(`\\*\\*${item}:\\*\\*`));
+  }
+  assert.match(protocol, /even when the script says `GOOD ENOUGH`/);
+  assert.match(protocol, /coverage: <goal\|audience/);
+});

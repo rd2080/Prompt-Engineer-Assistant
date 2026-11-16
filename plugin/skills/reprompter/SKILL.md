@@ -4,10 +4,10 @@ disable-model-invocation: true
 allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*), Bash(node *project-memory.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
-  Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
+  Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10 with no weak dimension and the prompt covers what a good prompt needs, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 14.0.0
+  version: 14.1.0
 ---
 
 # /reprompt
@@ -26,9 +26,22 @@ node "${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js" <<'RPT_EOF'
 RPT_EOF
 ```
 
-- Run only this command to score. Never write the text to a file first. The good-enough target is 7/10.
+- Run only this command to score. Never write the text to a file first. The good-enough gate is 7/10 overall, with no dimension under 4 and specificity at least 5. The script's verdict line says `GOOD ENOUGH` or `NEEDS MORE DETAIL` and names the blocking dimensions; follow the verdict, not the overall number alone.
 - **One draft, one score.** The thing you score is always the full draft prompt in its final reading format (see "The final prompt" below), never a shorter set of notes. Every score you report must be the script's number for the exact draft you are showing.
 - **Never edit after scoring.** The prompt you deliver must be byte-for-byte the text that got the reported score. If you change even one word, score it again and report the new number. Write each score once, in one form (for example `7.8/10`), and use that same number everywhere in the reply.
+
+### The coverage checklist
+
+A high score can come from structure and keywords alone, so the score never ends the questions by itself. Before you stop asking (and before step 6), check that the draft states each of these with real content from the user, not generic filler you wrote yourself:
+
+1. **Goal:** what the prompt must achieve, in the user's words.
+2. **Audience or user:** who will use the result, or who the model should write for.
+3. **Constraints:** concrete limits (tools, stack, size, things to avoid), each tied to this task.
+4. **Output format:** what the result looks like (files, sections, table, length).
+5. **Success check:** how the user will tell it worked, specific to this task.
+6. **Examples or reference:** real examples or reference material the user has, or a clear "none".
+
+If any item is missing, vague or only filled by your own default, ask about it in the next round, even when the script says `GOOD ENOUGH`. A rule such as "must be accurate" or a check such as "verify the result is correct" counts as filler. One answer can cover several items, so ask only about the gaps. Items the project memory already answers count as covered. The skip choice still wins: after a skip, fill the gaps with assumptions and list them (step 5). In the log, write one `coverage:` line per item as `<item> | <covered|assumed> | <where it came from>` (see step 9).
 
 ### The flow
 
@@ -40,8 +53,8 @@ RPT_EOF
    **Workflow mode.** If the hook context says WORKFLOW MODE, the user typed `/reprompt --workflow <text>`. Follow the normal protocol, and name the independent parallel steps and the check each must pass. The final reply also includes the workflow command block from the hook, copied exactly. The prompt itself stays in plain sections, and never start a Workflow run until the user chooses it.
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
    **Project memory.** The hook may list "Remembered project facts" for this project (stack, conventions, test command, audience, tone). Treat them as answered: do not ask about them again, use them to fill the prompt, and confirm one in a single short question only if it looks out of date. When the user states a new stable project fact, save it with one silent command after your final reply, using the exact command in the hook context. Never save secrets, passwords or tokens, and name the saved facts in "Before you use this".
-3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
-4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
+3. **Ask until the score is good and the prompt is complete. There is no limit on questions.** While the script verdict is `NEEDS MORE DETAIL` (overall below 7, or any dimension under its floor), or the coverage checklist below has a gap, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Aim each round at the blocking dimensions and checklist gaps. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
+4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the script says `GOOD ENOUGH` and the coverage checklist is complete, or the user skips.
    After each round, log it as a silent step with no commentary, in the same shell call as the score script when you can. Use the run id from the hook context; skip it if there is none. Record everything: each question with its options, the user's answers word for word, and the full draft you just scored. The script scores the draft itself.
 
    Write the log as plain `key: value` lines, never JSON: braces with quotes make the shell call get blocked. One `question:` line per question (options after ` | options: `, separated by `; `), one `answer:` line per answer, then the draft after the `=== draft` line.
@@ -67,7 +80,7 @@ RPT_EOF
    - **Weigh every technique, then choose.** For each of the three, and for the reference-material trigger, decide whether it matches and why. You record this in the log (step 9), so be honest about close calls.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
-9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply, with one exception: right after it you call the `AskUserQuestion` tool for the "What next?" handoff (see "The handoff" below). Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
+9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply, with one exception: right after it you call the `AskUserQuestion` tool for the "What next?" handoff (see "The handoff" below). Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, one `coverage:` line for each of the six checklist items, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --finish --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --examples <status> --model <your model id> <<'RPT_EOF'
@@ -76,6 +89,7 @@ considered: zero-shot | <yes|no> | <why>
 considered: one-shot | <yes|no> | <why>
 considered: few-shot | <yes|no> | <why>
 considered: reference-material | <yes|no> | <why>
+coverage: <goal|audience|constraints|output-format|success-check|examples> | <covered|assumed> | <the user's words or the assumption>
 examples-status: <status as shown to the user>
 assumption: <one assumption per line, only if the user skipped>
 still-weak: <one note per line>

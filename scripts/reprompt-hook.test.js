@@ -52,3 +52,26 @@ test("threshold comes from REPROMPT_THRESHOLD and falls back to 7", () => {
   assert.equal(thresholdFromEnv({ REPROMPT_THRESHOLD: "9" }), 9);
   assert.equal(thresholdFromEnv({ REPROMPT_THRESHOLD: "abc" }), 7);
 });
+
+test("a templated prompt with no concrete detail reaches 7 but fails the specificity floor", () => {
+  const template = [
+    "## Role", "You are a helpful assistant.", "",
+    "## Task", "Recommend skills for the user.", "",
+    "## Rules", "- You must only use official skills.", "- Never invent a skill.", "- Do not guess.", "",
+    "## How to check it works", "- Verify every skill exists.", "- Check each answer matches the request.", "- Ensure the output is clear.", "",
+    "First read the request. Then recommend. Finally verify.",
+  ].join("\n");
+  const result = evaluate(template);
+  assert.ok(result.overall >= 7, `score ${result.overall}`);
+  assert.equal(result.good, false);
+  assert.ok(result.blockers.some((b) => /specificity/.test(b)));
+  assert.match(formatReport(result), /NEEDS MORE DETAIL.*specificity/);
+  assert.equal(evaluate(template, 7, { minDimension: 0, minSpecificity: 0 }).good, true);
+});
+
+test("floors come from the environment and fall back to 4 and 5", () => {
+  const { floorFromEnv } = require("./reprompt-score");
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, {}), 4);
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, { REPROMPT_MIN_DIMENSION: "6" }), 6);
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, { REPROMPT_MIN_DIMENSION: "abc" }), 4);
+});

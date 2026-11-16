@@ -13,7 +13,14 @@
  * Fail-soft: any error means no output and exit 0, so a prompt is never blocked.
  */
 
-const { evaluate, thresholdFromEnv } = require("./reprompt-score");
+const { evaluate, thresholdFromEnv, floorFromEnv, DEFAULT_MIN_DIMENSION, DEFAULT_MIN_SPECIFICITY } = require("./reprompt-score");
+
+function floorsFromEnv(env = process.env) {
+  return {
+    minDimension: floorFromEnv("REPROMPT_MIN_DIMENSION", DEFAULT_MIN_DIMENSION, env),
+    minSpecificity: floorFromEnv("REPROMPT_MIN_SPECIFICITY", DEFAULT_MIN_SPECIFICITY, env),
+  };
+}
 const { newRunId, logStart } = require("./reprompt-log");
 const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
 const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
@@ -66,14 +73,14 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   }
 
   const reverse = parseFrom(request);
-  if (reverse) return buildReverseOutput(reverse.arg, threshold, runId);
+  if (reverse) return buildReverseOutput(reverse.arg, threshold, runId, env);
   const goal = parseGoal(request);
   if (goal) return buildGoalContext(goal.arg, threshold, runId);
 
   const workflow = parseWorkflow(request);
   if (workflow) return buildWorkflowContext(workflow.arg, threshold, runId);
 
-  const evaluation = evaluate(request, threshold);
+  const evaluation = evaluate(request, threshold, floorsFromEnv(env));
   const dims = Object.entries(evaluation.dimensions)
     .map(([name, value]) => `${name} ${value}`)
     .join(", ");
@@ -111,8 +118,8 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     "RE-PROMPT PROTOCOL START",
     summary,
     evaluation.good
-      ? "The prompt already meets the target. Say so, then go to the technique step."
-      : "The prompt is below the target. Ask questions in rounds until the script score reaches the target. Every round must include the option to skip the rest and proceed with assumptions.",
+      ? "The prompt already meets the score gate. Say so, then run the coverage checklist from the protocol before the technique step: ask about anything it still lacks."
+      : `The prompt is below the target${evaluation.blockers.length ? ` (${evaluation.blockers.join("; ")})` : ""}. Ask questions in rounds until the script says GOOD ENOUGH (target ${threshold}, no dimension under ${evaluation.minDimension}, specificity at least ${Math.max(evaluation.minDimension, evaluation.minSpecificity)}), then run the coverage checklist. Every round must include the option to skip the rest and proceed with assumptions.`,
     "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
     ...templateLines,
@@ -127,7 +134,7 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
 }
 
 // /reprompt --from <file or text>: build a starting prompt from an example output.
-function buildReverseOutput(arg, threshold, runId) {
+function buildReverseOutput(arg, threshold, runId, env = process.env) {
   const src = readSource(arg);
   const failed = (message) => ({
     hookSpecificOutput: {
@@ -138,7 +145,7 @@ function buildReverseOutput(arg, threshold, runId) {
   if (src.error) return failed(src.error);
   const built = draftFromOutput(src.text);
   if (built.error) return failed(built.error);
-  const evaluation = evaluate(built.draft, threshold);
+  const evaluation = evaluate(built.draft, threshold, floorsFromEnv(env));
   const dims = Object.entries(evaluation.dimensions).map(([n, v]) => `${n} ${v}`).join(", ");
   const summary = `Reverse mode: starting draft built by script from ${src.source} (looks like: ${built.taskType}). Draft score (computed by script): ${evaluation.overall}/10. ${dims}. Target: ${threshold}+.`;
   const context = [

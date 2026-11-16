@@ -1,6 +1,6 @@
 {
   "name": "prompt-engineer-assistant",
-  "version": "14.0.0",
+  "version": "14.1.0",
   "private": true,
   "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
   "author": "Rajeev Daga",
