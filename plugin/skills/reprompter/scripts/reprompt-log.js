@@ -58,6 +58,7 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { scorePrompt } = require("./scorer");
+const { evaluate: gateOf } = require("./reprompt-score");
 
 function logPath(env = process.env) {
   return env.REPROMPT_LOG_PATH || path.join(os.homedir(), ".reprompter", "reprompt-log.jsonl");
@@ -99,15 +100,17 @@ function appendEvent(event, env = process.env) {
 
 function logStart(runId, prompt, env = process.env, context = {}) {
   const { overall, dimensions, weakest } = scorePrompt(prompt);
-  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions, weakest, rulesHash: rulesHash(), ...context }, env);
+  const gate = gateOf(prompt);
+  return appendEvent({ type: "start", runId, prompt, scoreBefore: overall, dimensions, weakest, gateGood: gate.good, gateBlockers: gate.blockers, rulesHash: rulesHash(), ...context }, env);
 }
 
 function logEnd(runId, fields, finalPrompt, env = process.env) {
   const { overall, dimensions, weakest } = scorePrompt(finalPrompt);
+  const gate = gateOf(finalPrompt);
   const start = readEvents(env).find((e) => e.runId === runId && e.type === "start");
   const durationMs = start && start.ts ? Date.now() - Date.parse(start.ts) : undefined;
   return appendEvent(
-    { type: "end", runId, ...fields, finalPrompt, scoreAfter: overall, dimensionsAfter: dimensions, weakestAfter: weakest, durationMs },
+    { type: "end", runId, ...fields, finalPrompt, scoreAfter: overall, dimensionsAfter: dimensions, weakestAfter: weakest, gateGoodAfter: gate.good, gateBlockersAfter: gate.blockers, durationMs },
     env
   );
 }
@@ -118,7 +121,8 @@ function logEvent(runId, kind, payload, env = process.env) {
   const extra = {};
   if (payload && typeof payload.draft === "string" && payload.draft.trim()) {
     const { overall, dimensions, weakest } = scorePrompt(payload.draft);
-    Object.assign(extra, { draftScore: overall, draftDimensions: dimensions, draftWeakest: weakest });
+    const gate = gateOf(payload.draft);
+    Object.assign(extra, { draftScore: overall, draftDimensions: dimensions, draftWeakest: weakest, draftGateGood: gate.good, draftGateBlockers: gate.blockers });
     if (kind === "round") {
       // How much this round moved the score: against the previous draft, or the starting score.
       const before = readEvents(env).filter((e) => e.runId === runId);
@@ -402,6 +406,15 @@ function checkLog(env = process.env, now = Date.now()) {
   const noTech = modern.filter((r) => !r.techniqueDecision).map((r) => r.runId);
   const noBefore = modern.filter((r) => !r.beforeUse).map((r) => r.runId);
   const noRounds = modern.filter((r) => (r.rounds || 0) > 0 && !(r.roundDetails || []).length).map((r) => r.runId);
+  const noCoverage = modern.filter((r) => !(r.beforeUse && (r.beforeUse.coverage || []).length)).map((r) => r.runId);
+  if (noCoverage.length) out.push(`Note: no coverage lines logged for ${noCoverage.join(", ")} (runs before 14.1.0 never had them).`);
+  const covRuns = modern.filter((r) => r.beforeUse && (r.beforeUse.coverage || []).length);
+  if (covRuns.length) {
+    const all = covRuns.flatMap((r) => r.beforeUse.coverage);
+    out.push(`Coverage: ${all.filter((c) => c.status === "covered").length} covered, ${all.filter((c) => c.status === "assumed").length} assumed across ${covRuns.length} run(s).`);
+  }
+  const gateFail = modern.filter((r) => r.gateGoodAfter === false && !r.skipped).map((r) => r.runId);
+  if (gateFail.length) out.push(`Note: delivered without passing the gate and without a skip: ${gateFail.join(", ")}.`);
   if (noTech.length) out.push(`PROBLEM: no technique decision logged for ${noTech.join(", ")}.`);
   if (noBefore.length) out.push(`PROBLEM: no before-use notes logged for ${noBefore.join(", ")}.`);
   if (noRounds.length) out.push(`PROBLEM: rounds were asked but no round details logged for ${noRounds.join(", ")}.`);

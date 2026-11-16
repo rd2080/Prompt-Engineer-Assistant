@@ -68,8 +68,20 @@ function analyzeFeedback(runs) {
   if (perVerdict.good.avgScoreGain !== null && perVerdict.bad.avgScoreGain !== null && perVerdict.bad.avgScoreGain > perVerdict.good.avgScoreGain) {
     suggestions.push("Bad runs gained more score than good runs: score gain alone is not predicting your verdict.");
   }
+  const covered = { covered: 0, assumed: 0 };
+  const assumedBy = {};
+  for (const run of all) {
+    for (const c of (run.beforeUse && run.beforeUse.coverage) || []) {
+      if (c.status in covered) covered[c.status]++;
+      if (c.status === "assumed") assumedBy[c.item] = (assumedBy[c.item] || 0) + 1;
+    }
+  }
+  const coverage = { ...covered, assumedByItem: assumedBy };
+  const badAssumed = rated.filter((r) => r.verdict === "bad" && ((r.run.beforeUse && r.run.beforeUse.coverage) || []).some((c) => c.status === "assumed"));
+  if (badAssumed.length) suggestions.push(`${badAssumed.length} run(s) you marked bad had checklist items filled by assumption: those gaps may be the cause.`);
   if (rated.length && !suggestions.length) suggestions.push("Your verdicts agree with the script score so far. Keep saving feedback to confirm.");
   return {
+    coverage,
     ratedRuns: rated.length,
     totalRuns: all.length,
     perVerdict,
@@ -81,6 +93,7 @@ function analyzeFeedback(runs) {
 function formatReport(a) {
   if (!a.ratedRuns) return 'No feedback saved yet. Use reprompt-log.js --feedback --run <id|last> --verdict good|ok|bad --note "..."';
   const out = [`Feedback on ${a.ratedRuns} of ${a.totalRuns} run(s):`];
+  if (a.coverage && a.coverage.covered + a.coverage.assumed) out.push(`  checklist items: ${a.coverage.covered} covered, ${a.coverage.assumed} assumed`);
   for (const v of VERDICTS) {
     const p = a.perVerdict[v];
     if (!p.count) continue;

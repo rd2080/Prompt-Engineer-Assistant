@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10 with no weak dimension and the prompt covers what a good prompt needs, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 14.1.0
+  version: 14.2.0
 ---
 
 # /reprompt
@@ -124,13 +124,23 @@ After the final reply text, and after the `--finish` log command, call `AskUserQ
 - "Run it now": carry out the delivered prompt in this session as the next step.
 - "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
 - "Adjust it": ask what to change, then rescore with the script and log the change as before.
-- "Done": say nothing more.
+- "Done": ask for the verdict (see "The verdict" below), then say nothing more.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-copy.js" <<'RPT_EOF'
 <the final prompt, exactly as delivered>
 RPT_EOF
 ```
+
+### The verdict
+
+When the user picks "Done" or "Copy to clipboard", and once after a "Run it now" task finishes, call `AskUserQuestion` with the question "How was this prompt?" and the choices "Good", "OK" and "Bad". Tell them they can type a short note with the "Other" choice. Then log it as a silent step, with no commentary, using the run id from the hook context (skip it if there is none), the verdict in lowercase and the note in the user's own words, or an empty note:
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --feedback --run <run id> --verdict <good|ok|bad> --note "<the user's words>"
+```
+
+Ask only once per run. Never pick the verdict yourself. If the user ignores the question, log nothing. If `AskUserQuestion` is unavailable, skip it without mentioning it.
 
 Rules for the handoff:
 

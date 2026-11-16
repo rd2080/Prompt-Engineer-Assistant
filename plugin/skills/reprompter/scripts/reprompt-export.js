@@ -31,6 +31,7 @@ const RUN_COLUMNS = [
   "weakest", "weakestAfter", "dimensionsBefore", "dimensionsAfter", "feedbackVerdict", "feedbackNote", "beforeUse",
   "status", "followUps", "userMessageCount", "assistantMessageCount", "finalPromptLatest", "scoreLatest", "dimensionsLatest",
   "lastTurnAt", "models", "usage", "techniqueDecision", "permissionMode", "command",
+  "gateGood", "gateBlockers", "gateGoodAfter", "gateBlockersAfter", "coverage",
 ];
 const TURN_COLUMNS = ["runId", "seq", "at", "role", "uuid", "parentUuid", "model", "text", "thinking", "toolUses", "toolResults", "toolUseResult", "attachmentType", "attachment", "subtype", "usage", "stopReason", "isMeta", "isSidechain", "meta", "sessionId", "transcriptPath"];
 const EXCHANGE_COLUMNS = ["runId", "seq", "at", "asked", "answered"];
@@ -44,7 +45,7 @@ const EXTRA_TABLES = [
   ["deliveries", DELIVERY_COLUMNS, "deliveries"],
   ["recovered_log_calls", RECOVERED_COLUMNS, "recoveredLogCalls"],
 ];
-const ROUND_COLUMNS = ["runId", "round", "scoreFrom", "draftScore", "scoreDelta", "skipChosen", "questions", "answers", "draft", "draftDimensions"];
+const ROUND_COLUMNS = ["runId", "round", "scoreFrom", "draftScore", "scoreDelta", "skipChosen", "questions", "answers", "draft", "draftDimensions", "draftGateGood", "draftGateBlockers"];
 const CONSIDERED_COLUMNS = ["runId", "technique", "matched", "why"];
 
 function text(value) {
@@ -70,6 +71,7 @@ function toTables(events) {
       dimensionsBefore: run.dimensions,
       feedbackVerdict: feedback && feedback.verdict,
       feedbackNote: feedback && feedback.note,
+      coverage: run.beforeUse && run.beforeUse.coverage,
       beforeUse: run.beforeUse && { ...run.beforeUse, type: undefined, runId: undefined, ts: undefined },
     };
     runRows.push(Object.fromEntries(RUN_COLUMNS.map((c) => [c, text(row[c])])));

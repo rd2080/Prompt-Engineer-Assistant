@@ -205,3 +205,33 @@ test("--finish keeps the coverage lines in the before-use event", () => {
     { item: "audience", status: "assumed", source: "solo developer" },
   ]);
 });
+
+test("the gate result is logged at start, per round and at the end, and exported", () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gate-log-"));
+  const env = { ...process.env, REPROMPT_LOG_PATH: path.join(dir, "log.jsonl") };
+  const L = require("./reprompt-log");
+  L.logStart("g1", "make it better", env);
+  L.logEvent("g1", "round", { round: 1, draft: "## Task\nDo a thing.\n\n- You must be careful.\n- Verify it works." }, env);
+  L.logEnd("g1", { rounds: 1 }, "make it better", env);
+  const run = L.joinRuns(L.readEvents(env))[0];
+  assert.equal(run.gateGood, false);
+  assert.ok(Array.isArray(run.gateBlockers));
+  assert.equal(run.roundDetails[0].draftGateGood, false);
+  assert.ok(run.roundDetails[0].draftGateBlockers.length > 0);
+  assert.equal(run.gateGoodAfter, false);
+  const { toTables } = require("./reprompt-export");
+  const t = toTables(L.readEvents(env));
+  assert.match(t.runRows[0].gateBlockers, /specificity|structure|constraints|verifiability/);
+  assert.equal(t.roundRows[0].draftGateGood, 0);
+});
+
+test("--check and insights report coverage lines", () => {
+  const { analyzeFeedback } = require("./reprompt-insights");
+  const run = { runId: "c1", scoreAfter: 8, feedback: [{ verdict: "bad", note: "" }], beforeUse: { coverage: [{ item: "audience", status: "assumed", source: "x" }, { item: "goal", status: "covered", source: "y" }] } };
+  const a = analyzeFeedback([run]);
+  assert.deepEqual(a.coverage, { covered: 1, assumed: 1, assumedByItem: { audience: 1 } });
+  assert.ok(a.suggestions.some((s) => /filled by assumption/.test(s)));
+});

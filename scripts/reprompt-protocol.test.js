@@ -91,3 +91,10 @@ test("the gate has floors and a coverage checklist that the score cannot overrid
   assert.match(protocol, /even when the script says `GOOD ENOUGH`/);
   assert.match(protocol, /coverage: <goal\|audience/);
 });
+
+test("the handoff asks for a verdict and logs it with the feedback command", () => {
+  assert.match(protocol, /### The verdict/);
+  assert.match(protocol, /"How was this prompt\?"/);
+  assert.match(protocol, /reprompt-log\.js" --feedback --run <run id> --verdict <good\|ok\|bad> --note/);
+  assert.match(protocol, /Never pick the verdict yourself/);
+});
