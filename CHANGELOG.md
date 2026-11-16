@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to the /reprompt plugin are listed here, newest first.
+
+## 13.4.0 - 2026-11-16
+
+### Added
+- Every /reprompt conversation is captured live into the run log: follow-up questions, answers, choices, drafts and session metadata, through the Stop and SessionEnd hooks.
+- A live dashboard (`npm run dashboard`) that reads the run log on 127.0.0.1 and refreshes every few seconds, so runs from any project appear without a reload.
+- Sample runner options: `CASES` to run a subset of cases and `FIXTURE` to use another case file.
+- Reference-material cases for checking the reference technique trigger.
+
+### Changed
+- A run whose follow-up changed the prompt is shown as "finished, changed in follow-up", and a run finished after a follow-up counts as finished.
+- The reference-material trigger is a fourth reason to pick one-shot or few-shot, not zero-shot.
+
+## 13.3.4 - 2026-11-16
+
+### Added
+- A schema version in every log line.
+- A `--check` command that reports the health of the run log.
+- A meta table in the SQLite export.
+
+## 13.3.3 - 2026-11-16
+
+### Added
+- A fuller run log with the score, rounds, answers and final prompt for each run.
+- A full view of a run and a feedback command (`--feedback`) for a verdict and a note.
+- SQLite and CSV export of the run log.
+- The reference-material technique trigger.
+
+## 13.3.2 - 2026-11-16
+
+### Changed
+- Version bump so installed plugins pick up the fuller run log.
+
+## 13.3.1 - 2026-11-16
+
+### Added
+- Full logging of /reprompt runs: rounds, answers, drafts, before-use notes, session and transcript path.
+- A sample summarizer and a live sample run of 57 scripted cases with sharding.
