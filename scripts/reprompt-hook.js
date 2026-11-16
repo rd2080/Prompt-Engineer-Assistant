@@ -18,6 +18,7 @@ const { newRunId, logStart } = require("./reprompt-log");
 const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
 const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
 const { parseGoal, buildGoalContext } = require("./goal-mode");
+const { parseWorkflow, buildWorkflowContext } = require("./workflow-mode");
 const { loadFacts, formatForContext, memoryPath } = require("./project-memory");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
@@ -68,6 +69,9 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   if (reverse) return buildReverseOutput(reverse.arg, threshold, runId);
   const goal = parseGoal(request);
   if (goal) return buildGoalContext(goal.arg, threshold, runId);
+
+  const workflow = parseWorkflow(request);
+  if (workflow) return buildWorkflowContext(workflow.arg, threshold, runId);
 
   const evaluation = evaluate(request, threshold);
   const dims = Object.entries(evaluation.dimensions)

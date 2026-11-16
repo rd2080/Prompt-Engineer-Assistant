@@ -2,6 +2,15 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 14.0.0 - 2026-11-16
+
+### Added
+- `/reprompt --goal <text>`: the final reply also includes a `/goal` command block built by script from `goal-command.js`.
+- `/reprompt --workflow <text>`: runs the normal protocol, names the parallel steps and their checks, and ends with a Workflow command block built by script from `workflow-command.js`.
+
+### Changed
+- The plugin is renamed to `prompt-engineer-assistant`. The `/reprompt` command, the skill folder and the `~/.reprompter` log folder are unchanged, and the hook accepts both plugin-qualified command names.
+
 ## 13.9.0 - 2026-11-16
 
 ### Added
