@@ -2,6 +2,14 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 13.9.0 - 2026-11-16
+
+### Added
+- Feedback report: `scripts/reprompt-insights.js` compares your good/ok/bad verdicts with the script's final scores, lists disagreements and suggests scorer or question-loop changes (`--json` supported).
+
+### Changed
+- `npm run check` is now the fast core check. The parked upstream tests and benchmarks moved to `npm run check:legacy`, and `npm run check:all` runs both. `LEGACY.md` lists the parked upstream code.
+
 ## 13.8.0 - 2026-11-16
 
 ### Added
