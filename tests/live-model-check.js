@@ -107,6 +107,10 @@ function checks(s) {
     check("turn 1 offers to skip", /skip/i.test(first));
   }
   check("final reply has technique line", /Technique:\s*(zero-shot|one-shot|few-shot)\s+-\s+\S/.test(last), (last.match(/Technique:.*/) || [""])[0]);
+  if (s.name === "reference") {
+    // The user points at existing material to copy: the reference trigger must win over zero-shot.
+    check("reference trigger: technique is one-shot or few-shot, not zero-shot", /Technique:\s*(one-shot|few-shot)\s+-/.test(last), (last.match(/Technique:.*/) || [""])[0]);
+  }
   check("final reply has exactly one code block", fences === 2, `fences=${fences}`);
   check("final reply ends with 'Before you use this'", /Before you use this/.test(last) && last.indexOf("Before you use this") > last.lastIndexOf("```"));
   if (block) {
@@ -142,11 +146,17 @@ const SAMPLE = process.argv.includes("--sample");
 if (SAMPLE) {
   // Larger sample: node tests/live-model-check.js <model> <out> --sample [--shard 1/4]
   // Each case is one scripted conversation; the cases come from tests/fixtures/live-sample-cases.json.
-  let cases = require("./fixtures/live-sample-cases.json");
+  // FIXTURE=fixtures/reference-material-cases.json runs another case set (same shape).
+  let cases = require(path.resolve(__dirname, process.env.FIXTURE || "fixtures/live-sample-cases.json"));
   const shardArg = process.argv[process.argv.indexOf("--shard") + 1];
   if (process.argv.includes("--shard") && /^\d+\/\d+$/.test(shardArg)) {
     const [k, n] = shardArg.split("/").map(Number);
     cases = cases.filter((_, i) => i % n === k - 1);
+  }
+  // CASES=c26,c29 re-runs only the listed case ids (used to redo cases a usage limit cut off).
+  if (process.env.CASES) {
+    const ids = new Set(process.env.CASES.split(",").map((x) => x.trim()).filter(Boolean));
+    cases = cases.filter((c) => ids.has(c.id));
   }
   const summary = { model, cases: cases.length, failedCases: [], checkFailures: {} };
   for (const c of cases) {

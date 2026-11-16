@@ -1,0 +1,42 @@
+[
+  {
+    "id": "r01",
+    "category": "coding",
+    "mode": "reference",
+    "turns": [
+      "/reprompt build a settings page for my app",
+      "Use the settings page in the example repo at examples/settings-page as the reference. Copy its layout, its form fields and its save behaviour. The page must work on phones. I will check it by comparing the fields with the reference.",
+      "Skip the rest and proceed with assumptions."
+    ]
+  },
+  {
+    "id": "r02",
+    "category": "writing",
+    "mode": "reference",
+    "turns": [
+      "/reprompt write release notes for my new version",
+      "Follow the release notes in CHANGELOG.md for the last two versions exactly: same headings, same tone, same length. Output the new version's notes in that format. I will check the headings match the old entries.",
+      "Skip the rest and proceed with assumptions."
+    ]
+  },
+  {
+    "id": "r03",
+    "category": "data",
+    "mode": "reference",
+    "turns": [
+      "/reprompt write a script that converts my invoices to a CSV",
+      "Base it on the existing solution in tools/invoice_to_csv.py: start from that file and keep its column order and its error messages. It must produce the same CSV for the three sample invoices in samples/. I will check with a diff.",
+      "Skip the rest and proceed with assumptions."
+    ]
+  },
+  {
+    "id": "r04",
+    "category": "creative",
+    "mode": "reference",
+    "turns": [
+      "/reprompt make a product description for my bike light",
+      "Copy the style of the three product descriptions I pasted earlier in this chat, and keep each one under 60 words. I will check the length and that it uses the same structure.",
+      "Skip the rest and proceed with assumptions."
+    ]
+  }
+]
