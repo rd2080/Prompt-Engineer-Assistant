@@ -123,9 +123,13 @@ function main() {
     author: { name: "Rajeev Daga" },
   });
 
-  // One hook, UserPromptSubmit. It exits silently unless the prompt starts with
-// /reprompt, so ordinary turns are untouched. The ambient gate stays off.
-writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
+  // UserPromptSubmit starts a run: it exits silently unless the prompt starts with
+  // /reprompt, so ordinary turns are untouched. The ambient gate stays off.
+  // Stop and SessionEnd copy the conversation of logged runs into the run log
+  // (questions, answers, choices, follow-ups); they do nothing in sessions
+  // without a /reprompt run and never print anything.
+  const capture = 'node "${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/reprompt-capture.js" --hook';
+  writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
     hooks: {
       UserPromptSubmit: [
         {
@@ -137,6 +141,8 @@ writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
           ],
         },
       ],
+      Stop: [{ hooks: [{ type: "command", command: capture }] }],
+      SessionEnd: [{ hooks: [{ type: "command", command: capture }] }],
     },
   });
 

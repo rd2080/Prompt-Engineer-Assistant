@@ -20,6 +20,9 @@
  *               skipped, technique and its reason, examples, duration
  *   technique   written by the model with the end event: the technique it chose,
  *               why, and each technique it considered with why it matched or not
+ *   turn        written by reprompt-capture.js (Stop / SessionEnd hooks): one entry
+ *               of the conversation each, user and assistant text, tool calls and
+ *               results, AskUserQuestion choices, model, tokens, session metadata
  *   feedback    written later, by the user or by Claude on the user's word:
  *               verdict (good/ok/bad) and a note, via --feedback
  * More event kinds can be added with --event; unknown kinds are kept as they are.
@@ -32,8 +35,17 @@
  *   <final prompt text>
  *   RPT_EOF
  *   node reprompt-log.js --event round --run <id> <<'RPT_EOF'
- *   {"questions":[...],"answers":[...],"draft":"<full draft>"}
+ *   question: <text> | options: a; b      (one line per question)
+ *   answer: <text>                        (one line per answer)
+ *   === draft
+ *   <full draft>
  *   RPT_EOF
+ *   node reprompt-log.js --finish --run <id> --rounds 2 --skipped no --technique few-shot --examples approved <<'RPT_EOF'
+ *   technique-reason: ... / considered: <technique> | yes | <why> / examples-status / assumption / still-weak / closing-question
+ *   === final prompt
+ *   <final prompt text>
+ *   RPT_EOF
+ *   (JSON payloads are still accepted for --event.)
  *   node reprompt-log.js --show [--last 10] [--full]   (--full prints every field, untruncated)
  *   node reprompt-log.js --feedback --run <id|last> --verdict good|ok|bad --note "..."
  *   node reprompt-log.js --check   (health check: unfinished runs, missing decision/round/notes events, versions)
@@ -75,7 +87,7 @@ function newRunId() {
 
 // Version of the event format. Events written before versioning have no "v"
 // and are treated as version 1. Bump this when a field changes meaning.
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 function appendEvent(event, env = process.env) {
   if (!enabled(env)) return false;
@@ -147,10 +159,138 @@ function joinRuns(events) {
     else if (event.type === "before-use") run.beforeUse = event;
     else if (event.type === "technique") run.techniqueDecision = event;
     else if (event.type === "feedback") (run.feedback = run.feedback || []).push(event);
+    else if (event.type === "turn") (run.turns = run.turns || []).push(event);
+    else if (event.type === "latest-prompt") run.latestPromptEvent = event;
     else (run.otherEvents = run.otherEvents || []).push(event);
     runs.set(event.runId, run);
   }
-  return [...runs.values()];
+  return [...runs.values()].map(deriveRun);
+}
+
+const FENCE_RE = /```[^\n]*\n([\s\S]*?)\n```/g;
+
+// The longest fenced block in a message, if it is long enough to be a prompt.
+function deliveredPrompt(text) {
+  let best = "";
+  for (const m of String(text || "").matchAll(FENCE_RE)) if (m[1].length > best.length) best = m[1];
+  return best.trim().length >= 150 ? best.replace(/\s+$/, "") : "";
+}
+
+function isUserMessageTurn(t) {
+  return t.role === "user" && !t.isMeta && !t.isSidechain && !t.toolResults && String(t.text || "").trim().length > 0;
+}
+
+// Pull the payloads out of reprompt-log.js calls, so a blocked or failed log
+// call still leaves its data in the log.
+function recoverLogCalls(turns) {
+  const results = new Map();
+  for (const t of turns) for (const r of t.toolResults || []) results.set(r.toolUseId, r);
+  const out = [];
+  for (const t of turns) {
+    for (const use of t.toolUses || []) {
+      const cmd = use.input && typeof use.input.command === "string" ? use.input.command : "";
+      if (!/reprompt-log\.js/.test(cmd)) continue;
+      const result = results.get(use.id);
+      const resultText = result ? String(typeof result.content === "string" ? result.content : JSON.stringify(result.content)) : "";
+      const blocked = !!(result && (result.isError || /requires? approval|can't be checked|permission|denied|obfuscation/i.test(resultText)));
+      const re = /reprompt-log\.js"?\s+([^<\n]*?)<<\s*'?(\w+)'?\n([\s\S]*?)\n\2/g;
+      for (const m of cmd.matchAll(re)) {
+        const flags = m[1].trim();
+        const kind = /--end\b/.test(flags) ? "end" : (flags.match(/--event\s+(\S+)/) || [])[1] || "unknown";
+        let payload = m[3];
+        try {
+          payload = JSON.parse(m[3]);
+        } catch {
+          /* keep the text */
+        }
+        out.push({ at: t.at, kind, flags, payload, blocked, result: resultText.slice(0, 500) });
+      }
+    }
+  }
+  return out;
+}
+
+// Everything the log can say about a run from its turns: status, follow-ups,
+// latest delivered prompt, questions and answers, tool calls, token usage.
+function deriveRun(run) {
+  const turns = (run.turns || []).slice().sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+  if (!turns.length) {
+    run.status = run.finalPrompt ? "finished" : "open (no conversation captured)";
+    return run;
+  }
+  run.turns = turns;
+  const deliveries = [];
+  for (const t of turns) {
+    if (t.role !== "assistant") continue;
+    const p = deliveredPrompt(t.text);
+    if (p) deliveries.push({ at: t.at, uuid: t.uuid, prompt: p });
+  }
+  // Questions asked in text and what the user replied, one pair per user message.
+  const exchanges = [];
+  let asked = [];
+  let first = true;
+  for (const t of turns) {
+    if (t.role === "assistant" && String(t.text || "").trim()) asked.push(t.text);
+    if (isUserMessageTurn(t)) {
+      if (!first) exchanges.push({ at: t.at, asked: asked.join("\n\n"), answered: t.text });
+      first = false;
+      asked = [];
+    }
+  }
+  // AskUserQuestion calls with the choices the user made.
+  const results = new Map();
+  for (const t of turns) for (const r of t.toolResults || []) results.set(r.toolUseId, { ...r, structured: t.toolUseResult });
+  const choices = [];
+  const toolCalls = [];
+  for (const t of turns) {
+    for (const use of t.toolUses || []) {
+      const r = results.get(use.id);
+      toolCalls.push({ at: t.at, name: use.name, isError: !!(r && r.isError) });
+      if (use.name === "AskUserQuestion") {
+        choices.push({ at: t.at, questions: use.input && use.input.questions, answer: r ? r.content : undefined, answers: r && r.structured && r.structured.answers });
+      }
+    }
+  }
+  const usage = {};
+  for (const t of turns) {
+    if (t.role !== "assistant" || !t.usage) continue;
+    const u = (usage[t.model || "unknown"] = usage[t.model || "unknown"] || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, messages: 0 });
+    u.input += t.usage.input_tokens || 0;
+    u.output += t.usage.output_tokens || 0;
+    u.cacheRead += t.usage.cache_read_input_tokens || 0;
+    u.cacheWrite += t.usage.cache_creation_input_tokens || 0;
+    u.messages++;
+  }
+  const userMessages = turns.filter(isUserMessageTurn);
+  const firstDelivery = deliveries[0];
+  const latest = deliveries[deliveries.length - 1];
+  Object.assign(run, {
+    deliveries,
+    exchanges,
+    choices,
+    toolCalls,
+    usage,
+    recoveredLogCalls: recoverLogCalls(turns),
+    userMessageCount: userMessages.length,
+    assistantMessageCount: turns.filter((t) => t.role === "assistant" && String(t.text || "").trim()).length,
+    followUps: firstDelivery ? userMessages.filter((t) => String(t.at) > String(firstDelivery.at)).length : 0,
+    lastTurnAt: turns[turns.length - 1].at,
+    models: [...new Set(turns.map((t) => t.model).filter(Boolean))],
+  });
+  if (latest) {
+    run.finalPromptLatest = latest.prompt;
+    const s = scorePrompt(latest.prompt);
+    run.scoreLatest = s.overall;
+    run.dimensionsLatest = s.dimensions;
+  }
+  if (run.finalPrompt) {
+    run.status = latest && latest.prompt.trim() !== run.finalPrompt.trim() && String(latest.at) > String(run.ts || "") ? "finished, changed in follow-up" : "finished";
+  } else if (latest) {
+    run.status = run.followUps > 0 ? "finished after follow-up" : "finished (end not logged)";
+  } else {
+    run.status = "open";
+  }
+  return run;
 }
 
 function formatRuns(runs, { full = false } = {}) {
@@ -158,14 +298,18 @@ function formatRuns(runs, { full = false } = {}) {
   return runs
     .map((run, i) => {
       const lines = [`Prompt ${i + 1}: ${run.prompt || "(not recorded)"}`];
+      lines.push(`Status: ${run.status || "?"} | messages from you: ${run.userMessageCount ?? "?"} | follow-ups after the first prompt: ${run.followUps ?? 0}`);
       if (run.finalPrompt) {
         lines.push(
           `Score: ${run.scoreBefore} -> ${run.scoreAfter}/10 | Technique: ${run.technique || "?"} | Rounds: ${run.rounds ?? "?"} | Skipped: ${run.skipped ?? "?"} | Examples: ${run.examples || "?"}`,
           "Final prompt:",
           run.finalPrompt
         );
+        if (run.status === "finished, changed in follow-up") lines.push(`Latest prompt after follow-up (score ${run.scoreLatest}):`, run.finalPromptLatest);
+      } else if (run.finalPromptLatest) {
+        lines.push(`Score: ${run.scoreBefore} -> ${run.scoreLatest}/10 (latest prompt in the conversation; the end was not logged)`, "Latest prompt:", run.finalPromptLatest);
       } else {
-        lines.push(`Score: ${run.scoreBefore} -> (run not finished or not logged)`);
+        lines.push(`Score: ${run.scoreBefore} -> (no prompt delivered yet)`);
       }
       for (const [n, round] of (run.roundDetails || []).entries()) {
         lines.push(`Round ${n + 1}: draft score ${round.draftScore ?? "?"}; ${(round.questions || []).length} question(s), ${(round.answers || []).length} answer(s)`);
@@ -204,6 +348,23 @@ function formatRunFull(run) {
   out.push(block("before you use this", run.beforeUse));
   out.push(block("final prompt", run.finalPrompt));
   out.push(block(`score after ${run.scoreAfter}`, { dimensions: run.dimensionsAfter, weakest: run.weakestAfter, technique: run.technique, techniqueReason: run.techniqueReason, rounds: run.rounds, skipped: run.skipped, examples: run.examples }));
+  out.push(block("status", { status: run.status, followUps: run.followUps, userMessages: run.userMessageCount, assistantMessages: run.assistantMessageCount, lastTurnAt: run.lastTurnAt, models: run.models, usage: run.usage }));
+  if (run.finalPromptLatest && run.finalPromptLatest !== run.finalPrompt) out.push(block(`latest prompt in the conversation (score ${run.scoreLatest})`, run.finalPromptLatest));
+  out.push(block("choices made with AskUserQuestion", run.choices && run.choices.length ? run.choices : undefined));
+  out.push(block("log calls recovered from the conversation", run.recoveredLogCalls && run.recoveredLogCalls.length ? run.recoveredLogCalls : undefined));
+  if (run.turns && run.turns.length) {
+    out.push(`\n--- conversation (${run.turns.length} entries) ---`);
+    for (const t of run.turns) {
+      if (t.role === "user" && t.toolResults) {
+        for (const r of t.toolResults) out.push(`[${t.at}] TOOL RESULT${r.isError ? " (error)" : ""}: ${String(typeof r.content === "string" ? r.content : JSON.stringify(r.content))}`);
+      } else if (t.role === "user") out.push(`[${t.at}] USER: ${t.text}`);
+      else if (t.role === "assistant") {
+        if (t.text) out.push(`[${t.at}] ASSISTANT (${t.model || "?"}): ${t.text}`);
+        for (const u of t.toolUses || []) out.push(`[${t.at}] TOOL CALL ${u.name}: ${JSON.stringify(u.input)}`);
+      } else if (t.role === "attachment") out.push(`[${t.at}] ATTACHMENT ${t.attachmentType}: ${JSON.stringify(t.attachment)}`);
+      else if (t.role === "system") out.push(`[${t.at}] SYSTEM ${t.subtype || ""}: ${t.text || ""}`);
+    }
+  }
   out.push(block("feedback", run.feedback));
   out.push(block("other events", run.otherEvents));
   return out.filter(Boolean).join("\n");
@@ -228,8 +389,15 @@ function checkLog(env = process.env, now = Date.now()) {
   const hashes = {};
   for (const r of runs) if (r.rulesHash) hashes[r.rulesHash] = (hashes[r.rulesHash] || 0) + 1;
   out.push(`Rules versions seen: ${Object.keys(hashes).length ? Object.entries(hashes).map(([h, n]) => `${h} (${n} run${n > 1 ? "s" : ""})`).join(", ") : "none recorded yet"}.`);
-  const open = runs.filter((r) => !r.finalPrompt && r.ts && now - Date.parse(r.ts) > 60 * 60 * 1000);
-  if (open.length) out.push(`Unfinished runs (no end event after 1 hour): ${open.map((r) => r.runId).join(", ")}. Normal if you abandoned them.`);
+  const statuses = {};
+  for (const r of runs) statuses[r.status] = (statuses[r.status] || 0) + 1;
+  out.push(`Run status: ${Object.entries(statuses).map(([k, n]) => `${k}: ${n}`).join(", ")}.`);
+  const noTurns = runs.filter((r) => !(r.turns || []).length).map((r) => r.runId);
+  if (noTurns.length) out.push(`No conversation captured for: ${noTurns.join(", ")}. Run: node reprompt-capture.js --backfill`);
+  const open = runs.filter((r) => r.status && r.status.startsWith("open") && r.ts && now - Date.parse(r.ts) > 60 * 60 * 1000);
+  if (open.length) out.push(`Open runs (no prompt delivered after 1 hour): ${open.map((r) => r.runId).join(", ")}.`);
+  const blocked = runs.filter((r) => (r.recoveredLogCalls || []).some((c) => c.blocked)).map((r) => r.runId);
+  if (blocked.length) out.push(`PROBLEM: a log call was blocked in ${blocked.join(", ")} (its data was recovered from the conversation).`);
   const modern = runs.filter((r) => r.finalPrompt && r.rulesHash);
   const noTech = modern.filter((r) => !r.techniqueDecision).map((r) => r.runId);
   const noBefore = modern.filter((r) => !r.beforeUse).map((r) => r.runId);
@@ -238,10 +406,81 @@ function checkLog(env = process.env, now = Date.now()) {
   if (noBefore.length) out.push(`PROBLEM: no before-use notes logged for ${noBefore.join(", ")}.`);
   if (noRounds.length) out.push(`PROBLEM: rounds were asked but no round details logged for ${noRounds.join(", ")}.`);
   if (modern.length && !noTech.length && !noBefore.length && !noRounds.length) out.push(`All ${modern.length} finished run(s) with the new logging are complete.`);
-  const finished = runs.filter((r) => r.finalPrompt);
+  const finished = runs.filter((r) => r.finalPrompt || r.finalPromptLatest);
   const rated = finished.filter((r) => r.feedback && r.feedback.length);
   out.push(`Feedback: ${rated.length} of ${finished.length} finished run(s) have a verdict.`);
   return out;
+}
+
+
+// Plain "key: value" lines (repeatable keys become lists) plus "=== name"
+// sections that hold free text until the end. Used instead of JSON so the
+// shell call never contains braces with quotes, which Claude Code blocks.
+function parseKeyValues(raw) {
+  const out = {};
+  const sections = {};
+  const lines = String(raw).split("\n");
+  let i = 0;
+  for (; i < lines.length; i++) {
+    const sec = /^===\s*(.+?)\s*$/.exec(lines[i]);
+    if (sec) break;
+    const m = /^([A-Za-z][\w-]*):\s?(.*)$/.exec(lines[i]);
+    if (!m) continue;
+    const key = m[1].toLowerCase();
+    (out[key] = out[key] || []).push(m[2].trim());
+  }
+  let name = null;
+  let buf = [];
+  for (; i < lines.length; i++) {
+    const sec = /^===\s*(.+?)\s*$/.exec(lines[i]);
+    if (sec) {
+      if (name) sections[name] = buf.join("\n").replace(/\s+$/, "");
+      name = sec[1].toLowerCase();
+      buf = [];
+    } else buf.push(lines[i]);
+  }
+  if (name) sections[name] = buf.join("\n").replace(/\s+$/, "");
+  return { fields: out, sections };
+}
+
+const yes = (v) => /^(yes|true|y|1)$/i.test(String(v || "").trim());
+const one = (fields, key) => (fields[key] || [])[0];
+
+// A round written as key: value lines -> the round payload.
+function roundFromText(raw) {
+  const { fields, sections } = parseKeyValues(raw);
+  const payload = {
+    questions: (fields.question || []).map((q) => {
+      const [question, opts] = q.split(/\s*\|\s*options:\s*/i);
+      return { question: question.trim(), options: opts ? opts.split(/\s*;\s*/).filter(Boolean) : [] };
+    }),
+    answers: fields.answer || [],
+  };
+  if (one(fields, "round")) payload.round = Number(one(fields, "round")) || one(fields, "round");
+  if (one(fields, "skip-chosen") !== undefined) payload.skipChosen = yes(one(fields, "skip-chosen"));
+  if (sections.draft) payload.draft = sections.draft;
+  for (const [k, v] of Object.entries(fields)) if (!["round", "question", "answer", "skip-chosen"].includes(k)) payload[k] = v.length === 1 ? v[0] : v;
+  return payload;
+}
+
+// The --finish block -> technique decision, before-use notes and final prompt.
+function finishFromText(raw) {
+  const { fields, sections } = parseKeyValues(raw);
+  const considered = (fields.considered || []).map((line) => {
+    const [technique, matched, ...why] = line.split(/\s*\|\s*/);
+    return { technique: (technique || "").trim(), matched: yes(matched), why: why.join(" | ").trim() };
+  });
+  return {
+    reason: one(fields, "technique-reason"),
+    considered,
+    beforeUse: {
+      examplesStatus: one(fields, "examples-status"),
+      assumptions: fields.assumption || [],
+      stillWeak: fields["still-weak"] || [],
+      closingQuestion: one(fields, "closing-question"),
+    },
+    finalPrompt: sections["final prompt"] || "",
+  };
 }
 
 function argValue(args, name) {
@@ -249,7 +488,7 @@ function argValue(args, name) {
   return i === -1 ? undefined : args[i + 1];
 }
 
-module.exports = { SCHEMA_VERSION, checkLog, logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
+module.exports = { parseKeyValues, roundFromText, finishFromText, deriveRun, deliveredPrompt, recoverLogCalls, SCHEMA_VERSION, checkLog, logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
 
 if (require.main === module) {
   try {
@@ -284,9 +523,37 @@ if (require.main === module) {
         try {
           payload = JSON.parse(raw);
         } catch {
-          payload = { text: raw }; // keep the text even if it is not valid JSON
+          // key: value lines (the documented format); a round gets its own mapping.
+          payload = kind === "round" ? roundFromText(raw) : { ...Object.fromEntries(Object.entries(parseKeyValues(raw).fields).map(([k, v]) => [k, v.length === 1 ? v[0] : v])), ...parseKeyValues(raw).sections };
+          if (!Object.keys(payload).length) payload = { text: raw }; // keep the text whatever it is
+          payload.rawText = raw;
         }
         logEvent(runId, kind, payload && typeof payload === "object" && !Array.isArray(payload) ? payload : { value: payload });
+      }
+    } else if (args.includes("--finish")) {
+      const runId = argValue(args, "--run");
+      const raw = fs.readFileSync(0, "utf8");
+      const f = finishFromText(raw);
+      const technique = argValue(args, "--technique") || "unknown";
+      if (runId) {
+        logEvent(runId, "technique", { chosen: technique, reason: f.reason, considered: f.considered });
+        logEvent(runId, "before-use", f.beforeUse);
+        if (f.finalPrompt) {
+          logEnd(
+            runId,
+            {
+              rounds: Number(argValue(args, "--rounds")) || 0,
+              skipped: argValue(args, "--skipped") === "yes",
+              technique,
+              techniqueReason: f.reason || argValue(args, "--technique-reason") || undefined,
+              model: argValue(args, "--model") || undefined,
+              examples: argValue(args, "--examples") || "unknown",
+            },
+            f.finalPrompt
+          );
+        } else {
+          appendEvent({ type: "finish-text", runId, text: raw }); // nothing parsed: keep it whole
+        }
       }
     } else if (args.includes("--end")) {
       const runId = argValue(args, "--run");

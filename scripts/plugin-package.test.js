@@ -39,13 +39,19 @@ test("plugin manifest matches package metadata and marketplace version", () => {
   assert.equal(marketplace.plugins[0].version, pluginJson.version);
 });
 
-test("plugin registers only the /reprompt hook and leaves the ambient gate off", () => {
+test("plugin registers the /reprompt hook plus the conversation capture, and leaves the ambient gate off", () => {
   const hooksJson = readJson("plugin/hooks/hooks.json");
-  assert.deepEqual(Object.keys(hooksJson.hooks), ["UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(hooksJson.hooks), ["UserPromptSubmit", "Stop", "SessionEnd"]);
   const commands = hooksJson.hooks.UserPromptSubmit.flatMap((entry) => entry.hooks.map((hook) => hook.command));
   assert.equal(commands.length, 1);
   assert.match(commands[0], /reprompt-hook\.js/);
   assert.doesNotMatch(commands[0], /prompt-gate\.js/);
+  for (const event of ["Stop", "SessionEnd"]) {
+    const cmds = hooksJson.hooks[event].flatMap((entry) => entry.hooks.map((hook) => hook.command));
+    assert.deepEqual(cmds.length, 1);
+    assert.match(cmds[0], /reprompt-capture\.js" --hook$/);
+  }
+  assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-capture.js")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-hook.js")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-score.js")));
 });

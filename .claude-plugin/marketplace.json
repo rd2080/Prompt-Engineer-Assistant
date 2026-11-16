@@ -8,7 +8,7 @@
       "name": "reprompter",
       "source": "./plugin",
       "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
-      "version": "13.3.4"
+      "version": "13.4.0"
     }
   ]
 }

@@ -53,8 +53,20 @@ test("final prompt is written for humans: plain sections, one code block, no XML
 test("every run is logged with the original and final prompt", () => {
   assert.match(protocol, /\*\*Log the run, then reply\.\*\*/);
   assert.match(protocol, /Do not add any message after the reply/);
-  assert.match(protocol, /reprompt-log\.js" --end --run/);
+  assert.match(protocol, /reprompt-log\.js" --finish --run/);
+  assert.match(protocol, /=== final prompt/);
   assert.match(protocol, /Run id for the log/);
+});
+
+test("log calls never contain braces with quotes and step 9 is one command", () => {
+  // Claude Code blocks shell calls with braces next to quotes, and asks for
+  // approval when several commands are chained, so the log step would fail.
+  const blocks = [...protocol.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]).filter((b) => /reprompt-log\.js/.test(b));
+  assert.ok(blocks.length >= 2);
+  for (const b of blocks) {
+    assert.doesNotMatch(b, /\{\s*"|"\s*\}/, "a log block contains JSON braces with quotes");
+    assert.equal((b.match(/reprompt-log\.js/g) || []).length, 1, "a log block chains more than one command");
+  }
 });
 
 test("a vague answer is not treated as a skip", () => {
@@ -65,7 +77,7 @@ test("technique step has the reference-material trigger and logs the decision", 
   const protocol = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
   assert.match(protocol, /Reference material, a fourth trigger/);
   assert.match(protocol, /Do not pick zero-shot for such a prompt/);
-  assert.match(protocol, /reprompt-log\.js" --event technique --run/);
+  assert.match(protocol, /considered: reference-material \| <yes\|no> \| <why>/);
   assert.match(protocol, /reprompt-log\.js" --event round --run/);
-  assert.match(protocol, /reprompt-log\.js" --event before-use --run/);
+  assert.match(protocol, /examples-status:/);
 });

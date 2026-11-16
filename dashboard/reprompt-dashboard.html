@@ -138,6 +138,17 @@ function parseLog(text) {
       run.rounds = ev.rounds; run.skipped = !!ev.skipped; run.technique = ev.technique; run.examples = ev.examples;
       if (!run.ts) run.ts = ev.ts;
     }
+    // Written by the conversation capture: the newest prompt shown, even when the
+    // run ended in follow-up discussion and no end event was logged.
+    if (ev.type === "latest-prompt") run.latest = ev;
+  });
+  Object.keys(byId).forEach(function (k) {
+    var run = byId[k], l = run.latest;
+    if (!l) return;
+    run.status = l.status; run.followUps = l.followUps;
+    if (!run.finished || (l.status === "finished, changed in follow-up")) {
+      run.finished = true; run.finalPrompt = l.prompt; run.scoreAfter = l.score; run.endTs = l.ts;
+    }
   });
   return Object.keys(byId).map(function (k) { return byId[k]; })
     .sort(function (a, b) { return String(b.ts || "").localeCompare(String(a.ts || "")); });
@@ -240,7 +251,7 @@ function openDetail(r) {
   setText("d-title", "Run " + r.runId);
   var meta = $("d-meta"); meta.textContent = "";
   [["Date", r.ts || "-"], ["Score", fmt(r.scoreBefore) + " to " + (r.finished ? fmt(r.scoreAfter) : "unfinished")],
-   ["Technique", r.technique || "-"], ["Rounds", r.finished ? r.rounds : "-"], ["Skipped", r.finished ? (r.skipped ? "yes" : "no") : "-"], ["Examples", r.examples || "-"]]
+   ["Technique", r.technique || "-"], ["Rounds", r.finished ? r.rounds : "-"], ["Skipped", r.finished ? (r.skipped ? "yes" : "no") : "-"], ["Examples", r.examples || "-"], ["Status", r.status || (r.finished ? "finished" : "open")], ["Follow-ups", r.followUps === undefined ? "-" : r.followUps]]
     .forEach(function (kv) { var s = document.createElement("span"); s.textContent = kv[0] + ": " + kv[1]; meta.appendChild(s); });
   setText("d-orig", r.prompt || "(not recorded)");
   setText("d-final", r.finalPrompt || "(this run did not finish, so there is no final prompt)");
@@ -301,6 +312,34 @@ var drop = $("drop");
 drop.addEventListener("drop", function (e) { var f = e.dataTransfer.files[0]; if (f) readFile(f); });
 
 window.__dash = { load: load, parseLog: parseLog };
+
+// Served by dashboard/serve.js: read the live log now and every few seconds.
+// Opened as a file, the picker and drop zone are the only way in.
+var LIVE_EVERY_MS = 5000;
+function refreshLive() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  fetch("/api/log", { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(function (text) {
+      var n = parseLog(text).length;
+      var st = $("status");
+      if (st.classList.contains("err")) st.classList.remove("err");
+      if (!allRuns.length && !n) {
+        st.textContent = "No runs yet. Use /reprompt in any project where the plugin is installed; runs appear here automatically.";
+        return;
+      }
+      if (n !== allRuns.length || text !== lastLiveText) {
+        lastLiveText = text;
+        load(text, "the live log (updates automatically)");
+      }
+    })
+    .catch(function () { var st = $("status"); st.classList.add("err"); st.textContent = "Lost the connection to the dashboard server. Is `npm run dashboard` still running?"; });
+}
+var lastLiveText = null;
+if (/^https?:$/.test(location.protocol)) {
+  refreshLive();
+  setInterval(refreshLive, LIVE_EVERY_MS);
+}
 renderAll();
 </script>
 </body>

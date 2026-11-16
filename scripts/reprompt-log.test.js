@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { spawnSync } = require("node:child_process");
-const { logStart, logEnd, readEvents, joinRuns, formatRuns, logPath } = require("./reprompt-log");
+const { logStart, logEnd, readEvents, joinRuns, formatRuns, logPath, SCHEMA_VERSION } = require("./reprompt-log");
 
 function tmpEnv() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "reprompt-log-"));
@@ -184,7 +184,7 @@ test("events carry a schema version, --check flags missing pieces, export has a 
   const cli = path.join(__dirname, "reprompt-log.js");
   logStart("r7", "do a thing", env);
   logEnd("r7", { rounds: 2, skipped: false, technique: "zero-shot", examples: "none" }, "## Task\nDo a thing.", env);
-  assert.ok(readEvents(env).every((e) => e.v === 2));
+  assert.ok(readEvents(env).every((e) => e.v === SCHEMA_VERSION));
   fs.appendFileSync(env.REPROMPT_LOG_PATH, "not json\n");
   const out = spawnSync(process.execPath, [cli, "--check"], { encoding: "utf8", env }).stdout;
   assert.match(out, /1 line\(s\) are not valid JSON/);
@@ -193,6 +193,6 @@ test("events carry a schema version, --check flags missing pieces, export has a 
   spawnSync(process.execPath, [cli, "--export", "--db", db], { env });
   const { DatabaseSync } = require("node:sqlite");
   const d = new DatabaseSync(db);
-  assert.equal(d.prepare("SELECT value FROM meta WHERE key='highestEventVersion'").get().value, "2");
+  assert.equal(d.prepare("SELECT value FROM meta WHERE key='highestEventVersion'").get().value, String(SCHEMA_VERSION));
   d.close();
 });
