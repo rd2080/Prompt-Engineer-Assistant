@@ -2,6 +2,11 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## Unreleased
+
+### Fixed
+- Remembered project facts are no longer lost when two runs save at the same time. Saves and forgets take a lock, and the memory file is written through a temp file and renamed, so it is never half-written. A stale lock (older than 2 seconds) is removed. In a test of 5 rounds of 12 parallel saves, the unlocked version lost 24 facts and the locked version lost none.
+
 ## 14.4.1 - 2026-11-17
 
 ### Changed

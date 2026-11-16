@@ -47,7 +47,7 @@ function write(cwd, facts) {
 function withLock(cwd, fn) {
   const lock = `${memoryPath(cwd)}.lock`;
   fs.mkdirSync(path.dirname(lock), { recursive: true });
-  const started = Date.now();
+  let started = Date.now();
   for (;;) {
     try {
       fs.mkdirSync(lock);
@@ -55,7 +55,9 @@ function withLock(cwd, fn) {
     } catch (e) {
       if (e.code !== "EEXIST") throw e;
       if (Date.now() - started > 2000) {
+        // Stale: restart the wait, so a live lock taken after this is not removed on every retry.
         fs.rmSync(lock, { recursive: true, force: true });
+        started = Date.now();
       } else {
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
       }
@@ -121,7 +123,7 @@ function forgetFact(cwd, key) {
 
 function clearFacts(cwd) {
   try {
-    fs.rmSync(memoryPath(cwd), { force: true });
+    withLock(cwd, () => fs.rmSync(memoryPath(cwd), { force: true }));
     return true;
   } catch {
     return false;

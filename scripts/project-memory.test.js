@@ -136,3 +136,17 @@ test("second run in the same project sees the fact saved by the first", () => {
   const other = buildOutput("/reprompt add a logout button", {}, "run3", tmp());
   assert.ok(!ctx(other).includes("npm test"));
 });
+
+test("simultaneous saves from separate processes keep every fact", async () => {
+  const d = tmp();
+  const { spawn } = require("node:child_process");
+  const run = (i) =>
+    new Promise((resolve) => {
+      const p = spawn(process.execPath, [SCRIPT, "--cwd", d, "--set", `fact${i}=value ${i}`], { stdio: "ignore" });
+      p.on("exit", resolve);
+    });
+  await Promise.all(Array.from({ length: 12 }, (_, i) => run(i)));
+  const keys = mem.loadFacts(d, {}).map((f) => f.key).sort();
+  assert.strictEqual(keys.length, 12, `expected 12 facts, got ${keys.length}`);
+  assert.deepStrictEqual(keys, Array.from({ length: 12 }, (_, i) => `fact${i}`).sort());
+});
