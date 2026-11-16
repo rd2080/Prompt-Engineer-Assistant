@@ -29,8 +29,8 @@ This repo started as a fork of RePrompter. `/reprompt` is the only live feature.
 
 | File or group | What it was for | Status |
 |---|---|---|
-| `bugfix`, `security`, `testing`, `api`, `ui`, `refactor`, `docs`, `research`, `content`, `feature` templates | Task-type prompt skeletons picked by `template-match.js` | In use (check `TASKS` in `template-match.js` for the exact list) |
-| `reverse-template.md`, `oneshot-template.md` | Reverse mode and one-shot prompts | Used or referenced by the skill text |
+| `bugfix`, `security`, `testing`, `api`, `ui`, `refactor`, `docs`, `research`, `content`, `feature` templates | Task-type prompt skeletons picked by `template-match.js` | In use (check `TYPES` in `template-match.js` for the exact list) |
+| `reverse-template.md`, `oneshot-template.md` | Reverse mode and one-shot prompts | Not used by `/reprompt` today. Reverse mode uses `reverse-engineer.js`, not this template. |
 | `repromptverse-template.md`, `swarm-template.md`, `team-brief-template.md`, `*-swarm-template.md`, `design-loop-template.md` | Multi-agent and team prompts | Parked, unused |
 | `legacy-modes.md` | Notes on the old modes | Parked reference |
 
