@@ -1,11 +1,11 @@
 {
-  "name": "reprompter",
+  "name": "prompt-engineer-assistant",
   "owner": {
     "name": "Rajeev Daga"
   },
   "plugins": [
     {
-      "name": "reprompter",
+      "name": "prompt-engineer-assistant",
       "source": "./plugin",
       "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
       "version": "13.9.0"

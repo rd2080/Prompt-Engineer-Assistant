@@ -20,7 +20,7 @@ test("hook scores the text after /reprompt and shows it to the user first", () =
 });
 
 test("hook also accepts the plugin-qualified command name the slash menu shows", () => {
-  for (const prompt of ["/reprompter:reprompter fix the thing in the file", "/reprompter:reprompt fix the thing in the file"]) {
+  for (const prompt of ["/reprompter:reprompter fix the thing in the file", "/reprompter:reprompt fix the thing in the file", "/prompt-engineer-assistant:reprompter fix the thing in the file"]) {
     assert.match(buildOutput(prompt).systemMessage, /computed by script/, prompt);
   }
   assert.equal(buildOutput("/reprompterx fix it"), null);

@@ -1,4 +1,4 @@
-# reprompter
+# Prompt Engineer Assistant
 
 A Claude Code plugin. Type `/reprompt` followed by a rough prompt and it will:
 
@@ -19,7 +19,7 @@ Every `/reprompt` run is saved on your machine in `~/.reprompter/reprompt-log.js
 claude --plugin-dir ./plugin
 ```
 
-or add this repository as a plugin marketplace and install `reprompter`.
+or add this repository as a plugin marketplace and install `prompt-engineer-assistant`.
 
 ## Dashboard
 

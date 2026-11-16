@@ -20,7 +20,7 @@ const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
 const { loadFacts, formatForContext, memoryPath } = require("./project-memory");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
-const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
+const COMMAND = /^\s*\/(?:(?:reprompter|prompt-engineer-assistant):(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
 
 function pluginVersion() {
   try {

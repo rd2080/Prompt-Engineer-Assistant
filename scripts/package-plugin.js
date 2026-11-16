@@ -117,7 +117,7 @@ function main() {
   fs.mkdirSync(PLUGIN_MANIFEST_DIR, { recursive: true });
 
   writeJson(PLUGIN_MANIFEST_PATH, {
-    name: "reprompter",
+    name: "prompt-engineer-assistant",
     description: packageJson.description,
     version: packageJson.version,
     author: { name: "Rajeev Daga" },
@@ -151,11 +151,11 @@ function main() {
   copyTree("scripts", path.join("skills", "reprompter", "scripts"), isPluginScriptFile);
 
   writeJson(MARKETPLACE_PATH, {
-    name: "reprompter",
+    name: "prompt-engineer-assistant",
     owner: { name: "Rajeev Daga" },
     plugins: [
       {
-        name: "reprompter",
+        name: "prompt-engineer-assistant",
         source: "./plugin",
         description: packageJson.description,
         version: packageJson.version,

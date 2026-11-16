@@ -27,13 +27,13 @@ test("plugin manifest matches package metadata and marketplace version", () => {
   const pluginJson = readJson("plugin/.claude-plugin/plugin.json");
   const marketplace = readJson(".claude-plugin/marketplace.json");
 
-  assert.equal(pluginJson.name, "reprompter");
+  assert.equal(pluginJson.name, "prompt-engineer-assistant");
   assert.equal(pluginJson.description, packageJson.description);
   assert.equal(pluginJson.version, packageJson.version);
   assert.deepEqual(pluginJson.author, { name: "Rajeev Daga" });
   assert.deepEqual(marketplace.owner, { name: "Rajeev Daga" });
-  assert.equal(marketplace.name, "reprompter");
-  assert.equal(marketplace.plugins[0].name, "reprompter");
+  assert.equal(marketplace.name, "prompt-engineer-assistant");
+  assert.equal(marketplace.plugins[0].name, "prompt-engineer-assistant");
   assert.equal(marketplace.plugins[0].source, "./plugin");
   assert.equal(marketplace.plugins[0].description, pluginJson.description);
   assert.equal(marketplace.plugins[0].version, pluginJson.version);
@@ -86,7 +86,7 @@ test("explicit /reprompt skill remains packaged when ambient hooks are off", () 
   const pluginJson = readJson("plugin/.claude-plugin/plugin.json");
   const skillPath = path.join(pluginRoot, "skills/reprompter/SKILL.md");
 
-  assert.equal(pluginJson.name, "reprompter");
+  assert.equal(pluginJson.name, "prompt-engineer-assistant");
   assert.ok(fs.existsSync(skillPath));
   assert.match(fs.readFileSync(skillPath, "utf8"), /^name:\s*reprompt$/m);
 });
