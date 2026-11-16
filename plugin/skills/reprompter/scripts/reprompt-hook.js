@@ -15,6 +15,7 @@
 
 const { evaluate, thresholdFromEnv } = require("./reprompt-score");
 const { newRunId, logStart } = require("./reprompt-log");
+const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
@@ -65,6 +66,15 @@ function buildOutput(prompt, env = process.env, runId = null) {
     .map(([name, value]) => `${name} ${value}`)
     .join(", ");
   const summary = `Prompt score (computed by script, not by the model): ${evaluation.overall}/10. ${dims}. Weakest: ${evaluation.weakest.join(", ")}. Target: ${threshold}+.`;
+  const task = templatesEnabled(env) ? matchTemplate(request) : null;
+  const templateLines = task
+    ? [
+        `Task type (matched by script): ${task.type} (matched words: ${task.matched.join(", ")}).`,
+        `Template file: ${task.path}`,
+        "Read that file once, after you have shown the starting score and before your first question. Use it only as a checklist of the details a good prompt of this kind needs, and aim your questions at the details the user left out. The final prompt still uses the plain sections from the protocol, with no XML and no placeholders.",
+        "If the match is clearly wrong for this request, ignore it and say nothing about it.",
+      ]
+    : [];
 
   const context = [
     "RE-PROMPT PROTOCOL START",
@@ -74,11 +84,12 @@ function buildOutput(prompt, env = process.env, runId = null) {
       : "The prompt is below the target. Ask questions in rounds until the script score reaches the target. Every round must include the option to skip the rest and proceed with assumptions.",
     "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
+    ...templateLines,
     ...(runId ? [`Run id for the log: ${runId}`] : []),
   ].join("\n");
 
   return {
-    systemMessage: summary,
+    systemMessage: task ? `${summary} Task type: ${task.type}.` : summary,
     hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context },
   };
 }
@@ -101,6 +112,7 @@ if (require.main === module) {
             transcriptPath: payload.transcript_path,
             permissionMode: payload.permission_mode,
             command: String(payload.prompt || "").trim().split(/\s+/)[0],
+            taskType: (templatesEnabled(process.env) && (matchTemplate(request) || {}).type) || undefined,
             pluginVersion: PLUGIN_VERSION,
           });
         }

@@ -2,6 +2,11 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 13.5.0 - 2026-11-16
+
+### Added
+- Task-type templates: a script (`scripts/template-match.js`) decides whether a /reprompt request is a bugfix, API, UI, security, refactor, testing, docs, research, content or feature task, and the hook points Claude to the matching file in `references/` as a checklist for its questions. The final prompt stays in plain sections. Turn off with `REPROMPT_TEMPLATES=0`. The task type is also saved in the run log.
+
 ## 13.4.0 - 2026-11-16
 
 ### Added

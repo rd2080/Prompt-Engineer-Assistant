@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 13.4.0
+  version: 13.5.0
 ---
 
 # /reprompt
@@ -33,6 +33,7 @@ RPT_EOF
 ### The flow
 
 1. **Show the starting score first.** A hook has already scored the user's request and put the result in your context (look for "RE-PROMPT PROTOCOL START"). Open your reply by restating that score and the two weakest dimensions in plain words, before reading files, calling tools or doing anything else. If no such context is present, score the user's request with the script yourself and show it first.
+   **Task type.** If the hook context names a task type and a template file, read that file once, after showing the starting score. Use it only as a checklist of the details a good prompt of that kind needs (for example symptoms and verification for a bugfix), and aim your questions at what the user left out. The final prompt still follows the plain sections below, with no XML and no placeholders. If the match is clearly wrong, ignore it.
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
 3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
 4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
