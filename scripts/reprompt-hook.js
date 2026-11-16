@@ -123,7 +123,7 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   if (memoryOn) {
     memoryLines.push(
       "Project memory: if the user states a stable project fact during this run (stack, conventions, test command, audience), save it with ONE silent command after your final reply: " +
-        `node "${__dirname}/project-memory.js" --cwd "${projectDir}" --set key=value (short lowercase key, value under 300 characters). ` +
+        `run it from the project folder, with the value on stdin in a quoted heredoc (short lowercase key, value under 300 characters): node "${__dirname}/project-memory.js" --set-stdin <key> <<'EOF' ... EOF. ` +
         "Never save secrets, passwords or tokens. Tell the user in the \"Before you use this\" section which facts you saved.",
     );
   }
@@ -200,8 +200,9 @@ if (require.main === module) {
             pluginVersion: PLUGIN_VERSION,
           });
         }
-      } catch {
-        /* logging must never block the prompt */
+      } catch (e) {
+        // logging must never block the prompt, but a failed log write must not be silent
+        process.stderr.write(`reprompt-hook: could not write the run start to the log: ${e && e.message}\n`);
       }
     }
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);

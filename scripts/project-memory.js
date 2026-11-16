@@ -37,10 +37,35 @@ function readRaw(cwd) {
 function write(cwd, facts) {
   const file = memoryPath(cwd);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(
-    file,
-    `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), facts }, null, 2)}\n`,
-  );
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), facts }, null, 2)}\n`);
+  fs.renameSync(tmp, file); // atomic: a reader never sees a half-written file
+}
+
+// Serialises read-modify-write so two runs saving at once cannot drop each other's fact.
+// A lock older than 2 seconds is treated as left behind by a crashed run and removed.
+function withLock(cwd, fn) {
+  const lock = `${memoryPath(cwd)}.lock`;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  const started = Date.now();
+  for (;;) {
+    try {
+      fs.mkdirSync(lock);
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      if (Date.now() - started > 2000) {
+        fs.rmSync(lock, { recursive: true, force: true });
+      } else {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    fs.rmSync(lock, { recursive: true, force: true });
+  }
 }
 
 function loadFacts(cwd, env = process.env) {
@@ -64,14 +89,16 @@ function saveFact(cwd, key, value, source = "user", env = process.env) {
     const k = slug(key);
     const v = String(value == null ? "" : value).trim().slice(0, MAX_VALUE);
     if (!k || !v) return { ok: false, reason: "empty key or value" };
-    const facts = readRaw(cwd);
-    const entry = { key: k, value: v, source: String(source || "user"), savedAt: new Date().toISOString() };
-    const i = facts.findIndex((f) => f.key === k);
-    if (i >= 0) facts[i] = entry;
-    else if (facts.length >= MAX_FACTS) return { ok: false, reason: `limit of ${MAX_FACTS} facts reached` };
-    else facts.push(entry);
-    write(cwd, facts);
-    return { ok: true };
+    return withLock(cwd, () => {
+      const facts = readRaw(cwd);
+      const entry = { key: k, value: v, source: String(source || "user"), savedAt: new Date().toISOString() };
+      const i = facts.findIndex((f) => f.key === k);
+      if (i >= 0) facts[i] = entry;
+      else if (facts.length >= MAX_FACTS) return { ok: false, reason: `limit of ${MAX_FACTS} facts reached` };
+      else facts.push(entry);
+      write(cwd, facts);
+      return { ok: true };
+    });
   } catch (e) {
     return { ok: false, reason: String(e && e.message) };
   }
@@ -80,11 +107,13 @@ function saveFact(cwd, key, value, source = "user", env = process.env) {
 function forgetFact(cwd, key) {
   try {
     const k = slug(key);
-    const facts = readRaw(cwd);
-    const next = facts.filter((f) => f.key !== k);
-    if (next.length === facts.length) return false;
-    write(cwd, next);
-    return true;
+    return withLock(cwd, () => {
+      const facts = readRaw(cwd);
+      const next = facts.filter((f) => f.key !== k);
+      if (next.length === facts.length) return false;
+      write(cwd, next);
+      return true;
+    });
   } catch {
     return false;
   }
@@ -116,6 +145,16 @@ if (require.main === module) {
     if (args.includes("--list")) {
       const facts = loadFacts(cwd);
       process.stdout.write(facts.length ? `${formatForContext(facts)}\n` : "No remembered facts.\n");
+    } else if (get("--set-stdin") !== undefined) {
+      // Value comes from stdin, so it never passes through the shell (a quoted heredoc is safe).
+      let value = "";
+      try {
+        value = fs.readFileSync(0, "utf8").replace(/\n$/, "");
+      } catch {
+        value = "";
+      }
+      const r = saveFact(cwd, get("--set-stdin"), value, get("--source") || "user");
+      process.stdout.write(r.ok ? "Saved.\n" : `Not saved: ${r.reason}\n`);
     } else if (get("--set") !== undefined) {
       const kv = String(get("--set"));
       const eq = kv.indexOf("=");

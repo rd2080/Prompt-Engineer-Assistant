@@ -198,3 +198,32 @@ test("two runs with the same prompt each get their own /reprompt message", () =>
   assert.equal(run.turns[0].text, "/reprompter:reprompter make a dashboard", "slash command tags become what was typed");
   assert.match(run.turns[1].text, /second run/);
 });
+
+test("secrets are masked and files that may hold them are not stored", () => {
+  const { dir, env } = tmp();
+  const file = path.join(dir, "S2.jsonl");
+  const secretKey = "sk-proj-abcdefghijklmnop1234567890";
+  const entries = [
+    user(1, "/reprompt set up the api client"),
+    assistant(2, [
+      { type: "text", text: `Use key ${secretKey} and password=hunter2hunter2 in the config.` },
+      { type: "tool_use", id: "tenv", name: "Read", input: { file_path: "/w/.env" } },
+    ]),
+    user(3, [{ type: "tool_result", tool_use_id: "tenv", content: "API_KEY=abc123abc123abc123" }], { toolUseResult: { file: { content: "API_KEY=abc123abc123abc123" } } }),
+    assistant(4, [
+      { type: "tool_use", id: "tgrep", name: "Bash", input: { command: "git log --oneline" } },
+    ]),
+    user(5, [{ type: "tool_result", tool_use_id: "tgrep", content: "Authorization: Bearer abcdefghijklmnopqrstuvwx" }]),
+    assistant(6, [{ type: "text", text: "Done." }]),
+  ];
+  fs.writeFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  const start = startRun(env, file, "r2", "set up the api client");
+  captureRun(start, file, env);
+  const stored = JSON.stringify(readEvents(env).filter((e) => e.type === "turn"));
+  assert.ok(!stored.includes(secretKey), "API key in assistant text is masked");
+  assert.ok(!stored.includes("hunter2hunter2"), "password pair is masked");
+  assert.ok(!stored.includes("abc123abc123abc123"), "contents of .env are not stored");
+  assert.ok(stored.includes("[not stored"), "the hidden read is marked");
+  assert.ok(!stored.includes("abcdefghijklmnopqrstuvwx"), "bearer token in a normal tool result is masked");
+  assert.ok(stored.includes("git log --oneline"), "ordinary tool input is kept");
+});

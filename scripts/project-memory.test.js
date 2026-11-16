@@ -94,7 +94,8 @@ test("hook output lists facts, do-not-ask line and save command", () => {
   assert.ok(c.includes("Remembered project facts"));
   assert.ok(c.includes("stack: Node 22, Jest"));
   assert.ok(c.includes("Do not ask the user about these again"));
-  assert.ok(c.includes(`node "${__dirname}/project-memory.js" --cwd "${d}" --set key=value`));
+  assert.ok(c.includes(`node "${__dirname}/project-memory.js" --set-stdin <key> <<'EOF'`));
+  assert.ok(!c.includes("--cwd"), "the folder path is not put into the shell command");
   assert.ok(c.includes("Never save secrets"));
   assert.match(out.systemMessage, /Remembered 1 project fact\./);
 });
@@ -104,7 +105,25 @@ test("hook output has no remembered-facts text when there are none", () => {
   const out = buildOutput("/reprompt fix the bug in login", {}, "r1", d);
   assert.ok(!ctx(out).includes("Remembered project facts"));
   assert.ok(!out.systemMessage.includes("Remembered"));
-  assert.ok(ctx(out).includes("--set key=value"));
+  assert.ok(ctx(out).includes("--set-stdin"));
+});
+
+test("--set-stdin takes the value from stdin, with no shell expansion", () => {
+  const d = tmp();
+  const r = require("node:child_process").spawnSync(process.execPath, [SCRIPT, "--cwd", d, "--set-stdin", "tone"], {
+    input: "formal $(touch /tmp/should-not-exist)\n",
+    encoding: "utf8",
+  });
+  assert.match(r.stdout, /Saved/);
+  assert.strictEqual(mem.loadFacts(d, {})[0].value, "formal $(touch /tmp/should-not-exist)");
+});
+
+test("saves leave no lock or temp file behind and never a half-written memory file", () => {
+  const d = tmp();
+  for (let i = 0; i < 5; i++) mem.saveFact(d, `k${i}`, `v${i}`, "user", {});
+  const files = fs.readdirSync(path.join(d, ".reprompt"));
+  assert.deepStrictEqual(files.sort(), ["project-memory.json"]);
+  assert.strictEqual(mem.loadFacts(d, {}).length, 5);
 });
 
 test("second run in the same project sees the fact saved by the first", () => {

@@ -47,11 +47,44 @@ const SKIP_ATTACHMENTS = new Set([
 ]);
 const COMMAND_RE = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s|$)/;
 
+// Secrets are masked before anything is written to the log: common key formats, private keys,
+// bearer tokens and "password=..." style pairs. A best effort, not a guarantee.
+const SECRET_PATTERNS = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted private key]"],
+  [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, "[redacted key]"],
+  [/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}/g, "[redacted token]"],
+  [/\bAKIA[0-9A-Z]{16}\b/g, "[redacted key]"],
+  [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, "[redacted token]"],
+  [/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, "Bearer [redacted]"],
+  [/((?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*[:=]\s*["']?)[^\s"',;}]{4,}/gi, "$1[redacted]"],
+];
+
+function redact(text) {
+  return SECRET_PATTERNS.reduce((t, [re, to]) => t.replace(re, to), text);
+}
+
+// Tool calls that read or show a file likely to hold secrets: their results are not stored.
+const SENSITIVE_RE = /(?:^|[\s"'/])\.env(?:\.[\w-]+)?(?=$|[\s"'])|\.(?:pem|key|p12|pfx|kdbx)\b|secret|credential|id_rsa|\.npmrc|\.netrc/i;
+const NOT_STORED = "[not stored: this tool read a file that may hold secrets]";
+
 function cut(value) {
   if (value === undefined || value === null) return value;
   const text = typeof value === "string" ? value : JSON.stringify(value);
-  if (text.length <= MAX_FIELD) return value;
-  return `${text.slice(0, MAX_FIELD)}\n[cut: ${text.length} characters in full]`;
+  const safe = redact(text);
+  if (safe.length <= MAX_FIELD) return safe === text ? value : safe;
+  return `${safe.slice(0, MAX_FIELD)}\n[cut: ${text.length} characters in full]`;
+}
+
+// ids of tool calls in this run whose input points at a sensitive file or command
+function sensitiveToolIds(entries) {
+  const ids = new Set();
+  for (const e of entries) {
+    if (e.type !== "assistant" || !e.message || !Array.isArray(e.message.content)) continue;
+    for (const b of e.message.content) {
+      if (b && b.type === "tool_use" && SENSITIVE_RE.test(JSON.stringify(b.input || {}))) ids.add(b.id);
+    }
+  }
+  return ids;
 }
 
 function readTranscript(file) {
@@ -113,7 +146,7 @@ function isRealUserMessage(entry) {
 }
 
 // One transcript entry -> one "turn" event payload (null for entries that are not run data).
-function entryToTurn(entry) {
+function entryToTurn(entry, sensitive = new Set()) {
   const meta = {};
   for (const k of ["cwd", "gitBranch", "version", "entrypoint", "permissionMode", "userType", "promptId", "requestId"]) {
     if (entry[k] !== undefined) meta[k] = entry[k];
@@ -122,16 +155,17 @@ function entryToTurn(entry) {
   if (entry.type === "user" && entry.message) {
     const c = entry.message.content;
     const toolResults = Array.isArray(c)
-      ? c.filter((b) => b && b.type === "tool_result").map((b) => ({ toolUseId: b.tool_use_id, isError: !!b.is_error, content: cut(contentText(b.content) || b.content) }))
+      ? c.filter((b) => b && b.type === "tool_result").map((b) => ({ toolUseId: b.tool_use_id, isError: !!b.is_error, content: sensitive.has(b.tool_use_id) ? NOT_STORED : cut(contentText(b.content) || b.content) }))
       : [];
+    const hidden = toolResults.some((r) => sensitive.has(r.toolUseId));
     return {
       ...base,
       role: "user",
       isMeta: !!entry.isMeta,
-      text: typedText(entry),
-      ...(typedText(entry) !== userText(entry) ? { rawText: userText(entry) } : {}),
+      text: redact(typedText(entry)),
+      ...(typedText(entry) !== userText(entry) ? { rawText: redact(userText(entry)) } : {}),
       ...(toolResults.length ? { toolResults } : {}),
-      ...(entry.toolUseResult !== undefined ? { toolUseResult: cut(entry.toolUseResult) } : {}),
+      ...(entry.toolUseResult !== undefined && !hidden ? { toolUseResult: cut(entry.toolUseResult) } : {}),
     };
   }
   if (entry.type === "assistant" && entry.message) {
@@ -146,8 +180,8 @@ function entryToTurn(entry) {
       messageId: entry.message.id,
       stopReason: entry.message.stop_reason,
       usage: entry.message.usage,
-      text,
-      ...(thinking ? { thinking } : {}),
+      text: redact(text),
+      ...(thinking ? { thinking: redact(thinking) } : {}),
       ...(toolUses.length ? { toolUses } : {}),
     };
   }
@@ -200,10 +234,11 @@ function captureRun(start, transcriptPath, env = process.env, events = readEvent
   if (!entries.length) return 0;
   const slice = sliceForRun(entries, start);
   const seen = new Set(events.filter((e) => e.runId === start.runId && e.type === "turn").map((e) => e.uuid));
+  const sensitive = sensitiveToolIds(slice);
   let added = 0;
   for (const entry of slice) {
     if (!entry.uuid || seen.has(entry.uuid)) continue;
-    const turn = entryToTurn(entry);
+    const turn = entryToTurn(entry, sensitive);
     if (!turn) continue;
     appendEvent({ type: "turn", runId: start.runId, sessionId: entry.sessionId, transcriptPath, ...turn }, env);
     seen.add(entry.uuid);
@@ -276,6 +311,11 @@ function findTranscript(start, projectsDir = path.join(os.homedir(), ".claude", 
   return bestFile;
 }
 
+// Failures never block, but they must not be silent: one line on stderr (the hook still exits 0).
+function reportFailure(e) {
+  process.stderr.write(`reprompt-capture: could not save the conversation to the run log: ${e && e.message}\n`);
+}
+
 function hook(payload, env = process.env) {
   const sessionId = payload.session_id;
   const transcriptPath = payload.transcript_path;
@@ -283,7 +323,13 @@ function hook(payload, env = process.env) {
   const events = readEvents(env);
   const starts = events.filter((e) => e.type === "start" && (e.sessionId === sessionId || e.transcriptPath === transcriptPath));
   let added = 0;
-  for (const start of starts) added += captureRun(start, transcriptPath, env, events);
+  for (const start of starts) {
+    try {
+      added += captureRun(start, transcriptPath, env, events);
+    } catch (e) {
+      reportFailure(e); // one failed run must not stop the others
+    }
+  }
   return added;
 }
 
@@ -323,8 +369,8 @@ if (require.main === module) {
       const start = readEvents().find((e) => e.type === "start" && e.runId === runId);
       if (start && file) process.stdout.write(`${captureRun(start, file)} new turn(s)\n`);
     }
-  } catch {
-    /* fail-soft and silent */
+  } catch (e) {
+    reportFailure(e); // fail-soft: never block, but say what went wrong
   }
   process.exit(0);
 }
