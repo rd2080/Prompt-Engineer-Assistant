@@ -2,6 +2,11 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 14.4.1 - 2026-11-17
+
+### Changed
+- The gate floor for a single dimension is now 3 (was 4); specificity stays at 5. On 125 prompts delivered in the first live sample, floor 4 would have blocked 63 of 112 prompts that reached 7 (mostly verifiability and decomposition, which a keyword count can only raise by repeating words). Floor 3 blocks 10 and still blocks the generic template (specificity 1).
+
 ## 14.4.0 - 2026-11-17
 
 ### Added

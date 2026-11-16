@@ -83,7 +83,7 @@ test("technique step has the reference-material trigger and logs the decision", 
 });
 
 test("the gate has floors and a coverage checklist that the score cannot override", () => {
-  assert.match(protocol, /no dimension under 4 and specificity at least 5/);
+  assert.match(protocol, /no dimension under 3 and specificity at least 5/);
   assert.match(protocol, /### The coverage checklist/);
   for (const item of ["Goal", "Audience or user", "Constraints", "Output format", "Success check", "Examples or reference"]) {
     assert.match(protocol, new RegExp(`\\*\\*${item}:\\*\\*`));

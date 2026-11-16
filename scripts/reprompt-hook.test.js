@@ -69,9 +69,9 @@ test("a templated prompt with no concrete detail reaches 7 but fails the specifi
   assert.equal(evaluate(template, 7, { minDimension: 0, minSpecificity: 0 }).good, true);
 });
 
-test("floors come from the environment and fall back to 4 and 5", () => {
+test("floors come from the environment and fall back to 3 and 5", () => {
   const { floorFromEnv } = require("./reprompt-score");
-  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, {}), 4);
-  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, { REPROMPT_MIN_DIMENSION: "6" }), 6);
-  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 4, { REPROMPT_MIN_DIMENSION: "abc" }), 4);
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 3, {}), 3);
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 3, { REPROMPT_MIN_DIMENSION: "6" }), 6);
+  assert.equal(floorFromEnv("REPROMPT_MIN_DIMENSION", 3, { REPROMPT_MIN_DIMENSION: "abc" }), 3);
 });

@@ -9,7 +9,7 @@ A Claude Code plugin. Type `/reprompt` followed by a rough prompt and it will:
 
 It runs only when you type `/reprompt`. Normal prompts are never touched.
 
-The gate is 7/10 overall, with no dimension under 4 and specificity at least 5. A coverage checklist (goal, audience, constraints, output format, success check, examples or reference) must also be complete, so a templated prompt cannot end the questions early.
+The gate is 7/10 overall, with no dimension under 3 and specificity at least 5. A coverage checklist (goal, audience, constraints, output format, success check, examples or reference) must also be complete, so a templated prompt cannot end the questions early.
 
 ## Modes
 

@@ -10,10 +10,10 @@
  * Usage:  node reprompt-score.js < prompt.txt
  *         node reprompt-score.js --text "fix the bug" [--json]
  * Env:    REPROMPT_THRESHOLD  score at which a prompt counts as good (default 7)
- *         REPROMPT_MIN_DIMENSION (default 4), REPROMPT_MIN_SPECIFICITY (default 5)
+ *         REPROMPT_MIN_DIMENSION (default 3), REPROMPT_MIN_SPECIFICITY (default 5)
  *
  * A prompt is only good when the overall score reaches the threshold AND no
- * dimension is below the floor (4) AND specificity is at least 5. Format and
+ * dimension is below the floor (3) AND specificity is at least 5. Format and
  * keywords alone can push the overall score up, so the floors stop a templated
  * prompt with no concrete detail from ending the questions early.
  */
@@ -21,7 +21,7 @@
 const { scorePrompt } = require("./scorer");
 
 const DEFAULT_THRESHOLD = 7;
-const DEFAULT_MIN_DIMENSION = 4;
+const DEFAULT_MIN_DIMENSION = 3;
 const DEFAULT_MIN_SPECIFICITY = 5;
 
 function thresholdFromEnv(env = process.env) {

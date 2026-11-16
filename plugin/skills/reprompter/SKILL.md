@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10 with no weak dimension and the prompt covers what a good prompt needs, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 14.4.0
+  version: 14.4.1
 ---
 
 # /reprompt
@@ -26,7 +26,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/reprompt-score.js" <<'RPT_EOF'
 RPT_EOF
 ```
 
-- Run only this command to score. Never write the text to a file first. The good-enough gate is 7/10 overall, with no dimension under 4 and specificity at least 5. The script's verdict line says `GOOD ENOUGH` or `NEEDS MORE DETAIL` and names the blocking dimensions; follow the verdict, not the overall number alone.
+- Run only this command to score. Never write the text to a file first. The good-enough gate is 7/10 overall, with no dimension under 3 and specificity at least 5. The script's verdict line says `GOOD ENOUGH` or `NEEDS MORE DETAIL` and names the blocking dimensions; follow the verdict, not the overall number alone.
 - **One draft, one score.** The thing you score is always the full draft prompt in its final reading format (see "The final prompt" below), never a shorter set of notes. Every score you report must be the script's number for the exact draft you are showing.
 - **Never edit after scoring.** The prompt you deliver must be byte-for-byte the text that got the reported score. If you change even one word, score it again and report the new number. Write each score once, in one form (for example `7.8/10`), and use that same number everywhere in the reply.
 
