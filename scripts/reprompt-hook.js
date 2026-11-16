@@ -17,6 +17,7 @@ const { evaluate, thresholdFromEnv } = require("./reprompt-score");
 const { newRunId, logStart } = require("./reprompt-log");
 const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
 const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
+const { loadFacts, formatForContext, memoryPath } = require("./project-memory");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
@@ -46,7 +47,7 @@ function readStdinSafe() {
   }
 }
 
-function buildOutput(prompt, env = process.env, runId = null) {
+function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   const match = COMMAND.exec(String(prompt || ""));
   if (!match) return null;
 
@@ -80,6 +81,25 @@ function buildOutput(prompt, env = process.env, runId = null) {
       ]
     : [];
 
+  const projectDir = cwd || process.cwd();
+  const facts = loadFacts(projectDir, env);
+  const memoryOn = String(env.REPROMPT_MEMORY || "") !== "0";
+  const memoryLines = [];
+  if (facts.length) {
+    memoryLines.push(
+      `Remembered project facts (from ${memoryPath(projectDir)}):`,
+      formatForContext(facts),
+      "Do not ask the user about these again. Use them to fill the prompt. If one looks out of date for this request, confirm it in one short question.",
+    );
+  }
+  if (memoryOn) {
+    memoryLines.push(
+      "Project memory: if the user states a stable project fact during this run (stack, conventions, test command, audience), save it with ONE silent command after your final reply: " +
+        `node "${__dirname}/project-memory.js" --cwd "${projectDir}" --set key=value (short lowercase key, value under 300 characters). ` +
+        "Never save secrets, passwords or tokens. Tell the user in the \"Before you use this\" section which facts you saved.",
+    );
+  }
+
   const context = [
     "RE-PROMPT PROTOCOL START",
     summary,
@@ -90,10 +110,11 @@ function buildOutput(prompt, env = process.env, runId = null) {
     `Original request: ${JSON.stringify(request)}`,
     ...templateLines,
     ...(runId ? [`Run id for the log: ${runId}`] : []),
+    ...memoryLines,
   ].join("\n");
 
   return {
-    systemMessage: task ? `${summary} Task type: ${task.type}.` : summary,
+    systemMessage: [summary, task ? `Task type: ${task.type}.` : "", facts.length ? `Remembered ${facts.length} project fact${facts.length === 1 ? "" : "s"}.` : ""].filter(Boolean).join(" "),
     hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context },
   };
 }
@@ -135,7 +156,7 @@ if (require.main === module) {
     const raw = readStdinSafe();
     const payload = raw.trim() ? JSON.parse(raw) : {};
     const runId = newRunId();
-    const output = buildOutput(payload.prompt, process.env, runId);
+    const output = buildOutput(payload.prompt, process.env, runId, payload.cwd);
     if (output) {
       try {
         const request = (COMMAND.exec(String(payload.prompt || ""))[1] || "").trim();

@@ -1,13 +1,13 @@
 ---
 name: reprompt
 disable-model-invocation: true
-allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*)
+allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*), Bash(node *project-memory.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 13.7.0
+  version: 13.8.0
 ---
 
 # /reprompt
@@ -36,6 +36,7 @@ RPT_EOF
    **Task type.** If the hook context names a task type and a template file, read that file once, after showing the starting score. Use it only as a checklist of the details a good prompt of that kind needs (for example symptoms and verification for a bugfix), and aim your questions at what the user left out. The final prompt still follows the plain sections below, with no XML and no placeholders. If the match is clearly wrong, ignore it.
    **Reverse mode.** If the hook context says REVERSE MODE, the user gave an example output with `/reprompt --from <file or text>`. The hook has already built a starting draft by script. Restate its score, ask at least one round about the new subject (the example cannot tell you), treat the example as a real example (one-shot or few-shot, examples Provided by you), and follow the rest of the protocol.
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
+   **Project memory.** The hook may list "Remembered project facts" for this project (stack, conventions, test command, audience, tone). Treat them as answered: do not ask about them again, use them to fill the prompt, and confirm one in a single short question only if it looks out of date. When the user states a new stable project fact, save it with one silent command after your final reply, using the exact command in the hook context. Never save secrets, passwords or tokens, and name the saved facts in "Before you use this".
 3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
 4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
    After each round, log it as a silent step with no commentary, in the same shell call as the score script when you can. Use the run id from the hook context; skip it if there is none. Record everything: each question with its options, the user's answers word for word, and the full draft you just scored. The script scores the draft itself.
@@ -63,7 +64,7 @@ RPT_EOF
    - **Weigh every technique, then choose.** For each of the three, and for the reference-material trigger, decide whether it matches and why. You record this in the log (step 9), so be honest about close calls.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
-9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
+9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply, with one exception: right after it you call the `AskUserQuestion` tool for the "What next?" handoff (see "The handoff" below). Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --finish --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --examples <status> --model <your model id> <<'RPT_EOF'
@@ -97,7 +98,28 @@ RPT_EOF
    - **Examples:** how many there are and their status: `Provided by you`, `Drafted by me and approved by you`, `Drafted by me, not reviewed`, `Left out`, or `Not needed (zero-shot)`.
    - **Assumptions I made because you skipped questions:** only if the user skipped. One short bullet each.
    - **Still weak:** dimensions under 5, in plain words, with what would improve them.
-   - A closing question: run it, adjust it, or copy it as is.
+   - A closing question, one short line saying the next steps are offered below: run it now, copy it to the clipboard, adjust it, or done.
+
+### The handoff (after the reply)
+
+After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices:
+
+- "Run it now": carry out the delivered prompt in this session as the next step.
+- "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
+- "Adjust it": ask what to change, then rescore with the script and log the change as before.
+- "Done": say nothing more.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-copy.js" <<'RPT_EOF'
+<the final prompt, exactly as delivered>
+RPT_EOF
+```
+
+Rules for the handoff:
+
+- "Never run the task" (step 2) applies until the user picks "Run it now". Only after that pick may you start the work.
+- Never copy or run anything the user did not choose.
+- If `AskUserQuestion` is unavailable, ask the same "What next?" in plain words with the same four choices. Never mention the tool or that it is unavailable.
 
 ---
 

@@ -22,3 +22,6 @@ __pycache__/
 
 # Live model test results (contain prompts and transcripts)
 test-results/
+
+# Per-project /reprompt memory
+.reprompt/

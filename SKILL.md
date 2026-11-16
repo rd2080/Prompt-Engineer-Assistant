@@ -1,13 +1,13 @@
 ---
 name: reprompt
 disable-model-invocation: true
-allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*)
+allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*), Bash(node *project-memory.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 13.7.0
+  version: 13.8.0
 ---
 
 # /reprompt
@@ -36,6 +36,7 @@ RPT_EOF
    **Task type.** If the hook context names a task type and a template file, read that file once, after showing the starting score. Use it only as a checklist of the details a good prompt of that kind needs (for example symptoms and verification for a bugfix), and aim your questions at what the user left out. The final prompt still follows the plain sections below, with no XML and no placeholders. If the match is clearly wrong, ignore it.
    **Reverse mode.** If the hook context says REVERSE MODE, the user gave an example output with `/reprompt --from <file or text>`. The hook has already built a starting draft by script. Restate its score, ask at least one round about the new subject (the example cannot tell you), treat the example as a real example (one-shot or few-shot, examples Provided by you), and follow the rest of the protocol.
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
+   **Project memory.** The hook may list "Remembered project facts" for this project (stack, conventions, test command, audience, tone). Treat them as answered: do not ask about them again, use them to fill the prompt, and confirm one in a single short question only if it looks out of date. When the user states a new stable project fact, save it with one silent command after your final reply, using the exact command in the hook context. Never save secrets, passwords or tokens, and name the saved facts in "Before you use this".
 3. **Ask until the score is good. There is no limit on questions.** While the script score is below 7, ask a round of questions with the `AskUserQuestion` tool, aimed at the weakest dimensions. Each round has at most 3 content questions plus one closing question (see step 5). Never answer a question yourself with an assumption or a default while the user is still answering. Do not repeat a question the user already answered. If `AskUserQuestion` is unavailable, ask the same questions as a short numbered list in plain text, and still offer the skip choice in words. Never mention the tool or that it is unavailable.
 4. **Re-score after every round.** Fold the answers into the full draft prompt, score that draft with the script, and tell the user in one line: `Score: 6.2/10 (target 7). Still weak: verifiability, decomposition.` Repeat from step 3 until the score reaches 7 or the user skips.
    After each round, log it as a silent step with no commentary, in the same shell call as the score script when you can. Use the run id from the hook context; skip it if there is none. Record everything: each question with its options, the user's answers word for word, and the full draft you just scored. The script scores the draft itself.

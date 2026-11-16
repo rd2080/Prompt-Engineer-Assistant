@@ -2,6 +2,12 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 13.8.0 - 2026-11-16
+
+### Added
+- Project context memory: /reprompt remembers stable project facts (stack, conventions, test command, audience) in `.reprompt/project-memory.json` and no longer re-asks them. Manage with `scripts/project-memory.js --list/--set/--forget/--clear`; disable with `REPROMPT_MEMORY=0`.
+- Run-it handoff: after the reply, /reprompt asks "What next?" (Run it now, Copy to clipboard, Adjust it, Done). Copying uses the new `scripts/reprompt-copy.js` (pbcopy, clip, wl-copy, xclip or xsel).
+
 ## 13.7.0 - 2026-11-16
 
 ### Added
