@@ -2,6 +2,11 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 13.7.0 - 2026-11-16
+
+### Added
+- Reverse mode: `/reprompt --from <file or pasted text>` builds a starting prompt from an existing output (task type, structure, tone) using `scripts/reverse-draft.js`, scores it, and then asks about the new subject.
+
 ## 13.6.0 - 2026-11-16
 
 ### Added

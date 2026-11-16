@@ -16,6 +16,7 @@
 const { evaluate, thresholdFromEnv } = require("./reprompt-score");
 const { newRunId, logStart } = require("./reprompt-log");
 const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
+const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
@@ -61,6 +62,9 @@ function buildOutput(prompt, env = process.env, runId = null) {
     };
   }
 
+  const reverse = parseFrom(request);
+  if (reverse) return buildReverseOutput(reverse.arg, threshold, runId);
+
   const evaluation = evaluate(request, threshold);
   const dims = Object.entries(evaluation.dimensions)
     .map(([name, value]) => `${name} ${value}`)
@@ -92,6 +96,36 @@ function buildOutput(prompt, env = process.env, runId = null) {
     systemMessage: task ? `${summary} Task type: ${task.type}.` : summary,
     hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context },
   };
+}
+
+// /reprompt --from <file or text>: build a starting prompt from an example output.
+function buildReverseOutput(arg, threshold, runId) {
+  const src = readSource(arg);
+  const failed = (message) => ({
+    hookSpecificOutput: {
+      hookEventName: "UserPromptSubmit",
+      additionalContext: `The user typed /reprompt --from, but: ${message} Tell them in one sentence and ask for the file path or the example text. Do not guess.`,
+    },
+  });
+  if (src.error) return failed(src.error);
+  const built = draftFromOutput(src.text);
+  if (built.error) return failed(built.error);
+  const evaluation = evaluate(built.draft, threshold);
+  const dims = Object.entries(evaluation.dimensions).map(([n, v]) => `${n} ${v}`).join(", ");
+  const summary = `Reverse mode: starting draft built by script from ${src.source} (looks like: ${built.taskType}). Draft score (computed by script): ${evaluation.overall}/10. ${dims}. Target: ${threshold}+.`;
+  const context = [
+    "RE-PROMPT PROTOCOL START",
+    "REVERSE MODE: the user gave an example output and wants a prompt that would produce something like it.",
+    summary,
+    "Your first words to the user must restate this draft score. Do not read files, call tools, or start the task before you have shown it.",
+    "The draft below only captures the pattern of the example (structure, tone, kind of task). It knows nothing about the new subject. Ask at least one round of questions about what the new output should be about (subject, audience, length, facts that must appear), then fold the answers into the draft and continue the normal /reprompt protocol.",
+    "The example output is reference material provided by the user: it counts as a real example, so choose one-shot or few-shot, put a short excerpt of it under ## Examples, and report examples as Provided by you. Never copy its specific content into Rules.",
+    `Example source: ${src.source}${src.truncated ? " (cut at 20000 characters)" : ""}`,
+    "Starting draft:",
+    built.draft,
+    ...(runId ? [`Run id for the log: ${runId}`] : []),
+  ].join("\n");
+  return { systemMessage: summary, hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context } };
 }
 
 module.exports = { buildOutput, COMMAND };
