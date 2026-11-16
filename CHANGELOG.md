@@ -2,6 +2,11 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 13.6.0 - 2026-11-16
+
+### Added
+- Dashboard insights: weakest dimensions (average starting score, how often weakest, change between older and newer runs), technique mix with average gain, skip rate, and score gain per run, plus an average-gain tile. The sample data now carries real dimension scores.
+
 ## 13.5.0 - 2026-11-16
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "reprompter",
-  "version": "13.5.0",
+  "version": "13.6.0",
   "private": true,
   "description": "Claude Code plugin: /reprompt scores a rough prompt, asks questions until it is good, and writes an improved prompt",
   "author": "Rajeev Daga",
@@ -46,7 +46,7 @@
     "check": "npm run validate:templates && npm run validate:emitted-bodies && npm run validate:tool-refs && npm run test:intent-router && npm run test:capability-policy && npm run test:context-builder && npm run test:artifact-evaluator && npm run test:pattern-selector && npm run test:runtime-adapter && npm run test:goal-command && npm run test:workflow-command && npm run test:version-check && npm run test:reprompt && npm run test:dashboard-server && npm run test:run-supervisor && npm run test:plugin-package && npm run check:plugin-package && npm run test:repromptverse-runtime && npm run test:telemetry-schema && npm run test:telemetry-store && npm run test:observability-report && npm run test:observability-contract && npm run test:recipe-fingerprint && npm run test:outcome-collector && npm run test:strategy-learner && npm run test:reverse-engineer && npm run test:flywheel-e2e && npm run test:flywheel-sync && npm run benchmark:swarms && npm run benchmark:provider && npm run benchmark:realworld && npm run benchmark:flywheel",
     "validate:emitted-bodies": "node scripts/validate-emitted-bodies.js",
     "dashboard": "node dashboard/serve.js",
-    "test:dashboard-server": "node --test dashboard/serve.test.js"
+    "test:dashboard-server": "node --test dashboard/serve.test.js dashboard/insights.test.js"
   },
   "repository": {
     "type": "git",
