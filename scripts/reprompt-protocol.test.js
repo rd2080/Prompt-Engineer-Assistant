@@ -98,3 +98,9 @@ test("the handoff asks for a verdict and logs it with the feedback command", () 
   assert.match(protocol, /reprompt-log\.js" --feedback --run <run id> --verdict <good\|ok\|bad> --note/);
   assert.match(protocol, /Never pick the verdict yourself/);
 });
+
+test("modes, the role rule and the reference flag are in the protocol", () => {
+  for (const mode of ["Team mode", "Build mode", "Reference material flag"]) assert.match(protocol, new RegExp(`\\*\\*${mode}\\.\\*\\*`));
+  assert.match(protocol, /A real role and a real reason/);
+  assert.match(protocol, /Never invent a reason/);
+});

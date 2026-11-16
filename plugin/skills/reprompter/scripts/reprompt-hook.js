@@ -26,6 +26,7 @@ const { matchTemplate, enabled: templatesEnabled } = require("./template-match")
 const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
 const { parseGoal, buildGoalContext } = require("./goal-mode");
 const { parseWorkflow, buildWorkflowContext } = require("./workflow-mode");
+const { parseTeam, parseBuild, buildTeamContext, buildBuildContext } = require("./team-mode");
 const { loadFacts, formatForContext, memoryPath } = require("./project-memory");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
@@ -56,6 +57,15 @@ function readStdinSafe() {
   }
 }
 
+// The request points at existing solutions, a template or a sample to follow.
+const REFERENCE_SIGNAL = /\b(already (?:in|on|exist\w*|available)|existing (?:solutions?|tools?|plugins?|projects?|examples?|implementations?|templates?)|(?:copy|imitate|mimic|follow|clone|model it on|based on) (?:the |these |those |what )?(?:existing|others?|marketplace|competitors?|reference|samples?|examples?|templates?)|like (?:the )?(?:existing|other) |marketplace|reference (?:material|implementation|design)|here is (?:an|a|my) (?:example|sample|template)|sample output)\b/i;
+
+function referenceLine(request) {
+  return REFERENCE_SIGNAL.test(request)
+    ? "Reference material detected (by script): the request points at existing solutions, a template or a sample. Ask what exactly to follow (links, files, names) and what to copy from each. Pick one-shot for one reference or few-shot for several, never zero-shot, and use the references as the examples (protocol step 6)."
+    : null;
+}
+
 function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   const match = COMMAND.exec(String(prompt || ""));
   if (!match) return null;
@@ -79,6 +89,10 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
 
   const workflow = parseWorkflow(request);
   if (workflow) return buildWorkflowContext(workflow.arg, threshold, runId);
+  const team = parseTeam(request);
+  if (team) return buildTeamContext(team.arg, threshold, runId);
+  const build = parseBuild(request);
+  if (build) return buildBuildContext(build.arg, threshold, runId);
 
   const evaluation = evaluate(request, threshold, floorsFromEnv(env));
   const dims = Object.entries(evaluation.dimensions)
@@ -123,6 +137,7 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
     ...templateLines,
+    ...(referenceLine(request) ? [referenceLine(request)] : []),
     ...(runId ? [`Run id for the log: ${runId}`] : []),
     ...memoryLines,
   ].join("\n");

@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10 with no weak dimension and the prompt covers what a good prompt needs, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 14.2.0
+  version: 14.3.0
 ---
 
 # /reprompt
@@ -49,6 +49,10 @@ If any item is missing, vague or only filled by your own default, ask about it i
    **Task type.** If the hook context names a task type and a template file, read that file once, after showing the starting score. Use it only as a checklist of the details a good prompt of that kind needs (for example symptoms and verification for a bugfix), and aim your questions at what the user left out. The final prompt still follows the plain sections below, with no XML and no placeholders. If the match is clearly wrong, ignore it.
    **Reverse mode.** If the hook context says REVERSE MODE, the user gave an example output with `/reprompt --from <file or text>`. The hook has already built a starting draft by script. Restate its score, ask at least one round about the new subject (the example cannot tell you), treat the example as a real example (one-shot or few-shot, examples Provided by you), and follow the rest of the protocol.
    **Goal mode.** If the hook context says GOAL MODE, the user typed `/reprompt --goal <text>`. Run the normal protocol and keep the prompt in the plain sections. After the final prompt block, add one more fenced block with the `/goal` command line from the hook context, copied exactly.
+
+   **Team mode.** If the hook context says TEAM MODE, the user typed `/reprompt --team <text>`. Follow the normal protocol and the extra rules in the hook context. The finished prompt is a brief a lead agent can hand to a small team, with a table of agents, what each owns, what each hands back and how each is checked. Never start the team until the user picks "Run it now".
+   **Build mode.** If the hook context says BUILD MODE, the user typed `/reprompt --build <text>`. Follow the normal protocol and the extra rules in the hook context. The finished prompt builds a whole app, game, site or document in one run, with a done-list under "How to check it works". Never start building until the user picks "Run it now".
+   **Reference material flag.** If the hook context says "Reference material detected", follow it: ask what to follow, never choose zero-shot, and use the references as the examples.
 
    **Workflow mode.** If the hook context says WORKFLOW MODE, the user typed `/reprompt --workflow <text>`. Follow the normal protocol, and name the independent parallel steps and the check each must pass. The final reply also includes the workflow command block from the hook, copied exactly. The prompt itself stays in plain sections, and never start a Workflow run until the user chooses it.
 2. **Never run the task.** `/reprompt` only produces an improved prompt. Do not edit files or execute the work. You may read files to make questions specific.
@@ -102,6 +106,7 @@ RPT_EOF
 ### The final prompt: written for people, not machines
 
 - **Plain readable sections.** Use these headings, with a blank line between sections and one short line per bullet: `## Role`, `## Task`, `## Why this matters`, `## Rules`, `## Examples` (only if the technique needs them), `## Output format`, `## How to check it works`.
+- **A real role and a real reason.** `## Role` names the domain, the kind of expertise and the situation for this task (for example "a backend engineer extending a small Node.js CLI"), never a generic "helpful assistant". `## Why this matters` restates the purpose and the user's own words about who benefits and what goes wrong without it. Never invent a reason: if the user has not said why, ask in a round, or leave the section out and say so under "Still weak".
 - **No XML tags, no ids, no judge prompts, no verification-method fields.** "How to check it works" is a plain checklist of sentences a human can follow, for example `- Every label is one of the four allowed values.`
 - **Keep it short.** Short sentences, one rule per bullet, no walls of text.
 - **Tables.** If the prompt asks for table output, write the table inside the prompt as an aligned pipe table with a header row and a separator row, one blank line before and after it.
@@ -150,6 +155,6 @@ Rules for the handoff:
 
 ---
 
-## Older RePrompter modes
+## Modes
 
-Build, Reverse, `/goal`, Workflow-script and team (Repromptverse) modes from the upstream project are kept for later review in `references/legacy-modes.md`. They are not part of the `/reprompt` protocol above. Do not load or follow that file unless the user explicitly asks for one of those modes by name.
+`/reprompt --from <example>` (reverse), `--goal`, `--workflow`, `--team` and `--build` are handled by the hook, which adds their rules to your context. The upstream project's full original text for these modes is kept in `references/legacy-modes.md`. Do not load or follow that file unless the user asks for it by name.

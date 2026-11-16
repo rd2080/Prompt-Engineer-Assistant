@@ -2,6 +2,26 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 14.3.0 - 2026-11-17
+
+### Added
+- `/reprompt --team <text>`: the finished prompt is a brief for a small team of agents (table of agent, owns, output, check; stop rule; max 2 retries), using the matching swarm template as a checklist.
+- `/reprompt --build <text>`: the finished prompt builds a whole app, game, site or document in one run, with a done-list and the user's hard negatives word for word.
+- Reference-material flag in the hook: a request that points at existing solutions, samples or templates tells the model to ask what to follow and never choose zero-shot.
+- `## Role` must name the domain and situation, and `## Why this matters` may not be invented.
+
+## 14.2.0 - 2026-11-17
+
+### Added
+- The gate result (good, blocking dimensions) is logged at start, per round and at the end, and exported.
+- `--check` and `reprompt-insights.js` report the coverage checklist (covered vs assumed).
+- The handoff asks "How was this prompt?" and logs the verdict as feedback.
+
+## 14.1.0 - 2026-11-17
+
+### Changed
+- Stricter gate: overall 7, no dimension under 4, specificity at least 5. A coverage checklist (goal, audience, constraints, output format, success check, examples) must be complete before the questions stop.
+
 ## 14.0.0 - 2026-11-16
 
 ### Added
