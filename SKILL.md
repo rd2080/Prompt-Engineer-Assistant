@@ -1,7 +1,7 @@
 ---
 name: reprompt
 disable-model-invocation: true
-allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*)
+allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
@@ -63,7 +63,7 @@ RPT_EOF
    - **Weigh every technique, then choose.** For each of the three, and for the reference-material trigger, decide whether it matches and why. You record this in the log (step 9), so be honest about close calls.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
-9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply. Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
+9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply, with one exception: right after it you call the `AskUserQuestion` tool for the "What next?" handoff (see "The handoff" below). Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
 
 ```bash
 node "${CLAUDE_SKILL_DIR}/scripts/reprompt-log.js" --finish --run <run id> --rounds <n> --skipped <yes|no> --technique <zero-shot|one-shot|few-shot> --examples <status> --model <your model id> <<'RPT_EOF'
@@ -97,7 +97,28 @@ RPT_EOF
    - **Examples:** how many there are and their status: `Provided by you`, `Drafted by me and approved by you`, `Drafted by me, not reviewed`, `Left out`, or `Not needed (zero-shot)`.
    - **Assumptions I made because you skipped questions:** only if the user skipped. One short bullet each.
    - **Still weak:** dimensions under 5, in plain words, with what would improve them.
-   - A closing question: run it, adjust it, or copy it as is.
+   - A closing question, one short line saying the next steps are offered below: run it now, copy it to the clipboard, adjust it, or done.
+
+### The handoff (after the reply)
+
+After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices:
+
+- "Run it now": carry out the delivered prompt in this session as the next step.
+- "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
+- "Adjust it": ask what to change, then rescore with the script and log the change as before.
+- "Done": say nothing more.
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/reprompt-copy.js" <<'RPT_EOF'
+<the final prompt, exactly as delivered>
+RPT_EOF
+```
+
+Rules for the handoff:
+
+- "Never run the task" (step 2) applies until the user picks "Run it now". Only after that pick may you start the work.
+- Never copy or run anything the user did not choose.
+- If `AskUserQuestion` is unavailable, ask the same "What next?" in plain words with the same four choices. Never mention the tool or that it is unavailable.
 
 ---
 
