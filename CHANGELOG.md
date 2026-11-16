@@ -2,6 +2,13 @@
 
 All notable changes to the /reprompt plugin are listed here, newest first.
 
+## 14.4.0 - 2026-11-17
+
+### Added
+- Dashboard shows the gate result, checklist coverage and verdicts.
+- Live test cases for `--team`, `--build` and one more reference-material case (`tests/fixtures/mode-cases.json`), with checks for the agent table and the done-list.
+- README modes table and `docs/live-test-checklist.md`.
+
 ## 14.3.0 - 2026-11-17
 
 ### Added

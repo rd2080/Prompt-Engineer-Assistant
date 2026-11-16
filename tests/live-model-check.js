@@ -111,6 +111,14 @@ function checks(s) {
     // The user points at existing material to copy: the reference trigger must win over zero-shot.
     check("reference trigger: technique is one-shot or few-shot, not zero-shot", /Technique:\s*(one-shot|few-shot)\s+-/.test(last), (last.match(/Technique:.*/) || [""])[0]);
   }
+  if (s.name === "team") {
+    check("team brief has an agent table (Agent, Owns, Output, Check)", !!block && /\|\s*Agent\s*\|[^\n]*Owns[^\n]*\|/i.test(block), block ? "" : "no block");
+    check("team mode did not start any agents", s.filesLeft.length === 0);
+  }
+  if (s.name === "build") {
+    const doneItems = block ? (block.split(/## How to check it works/i)[1] || "").split("\n").filter((l) => /^\s*[-*]\s+/.test(l)).length : 0;
+    check("build prompt has a done-list of at least 5 items", doneItems >= 5, `items=${doneItems}`);
+  }
   check("final reply has exactly one code block", fences === 2, `fences=${fences}`);
   check("final reply ends with 'Before you use this'", /Before you use this/.test(last) && last.indexOf("Before you use this") > last.lastIndexOf("```"));
   if (block) {

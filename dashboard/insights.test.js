@@ -116,3 +116,19 @@ test("the page embeds the same sample data as sample-log.jsonl", () => {
 test("the page has an element for each insight", () => {
   for (const id of ["ins-dims", "ins-tech", "ins-skip", "ins-gain", "t-gain"]) assert.match(html, new RegExp(`id="${id}"`));
 });
+
+test("gate result, checklist coverage and verdicts are read from the log", () => {
+  const log = [
+    { type: "start", runId: "q1", ts: "2026-11-17T01:00:00Z", scoreBefore: 2 },
+    { type: "before-use", runId: "q1", coverage: [{ item: "goal", status: "covered" }, { item: "audience", status: "assumed" }] },
+    { type: "end", runId: "q1", ts: "2026-11-17T01:01:00Z", scoreAfter: 8, gateGoodAfter: true, gateBlockersAfter: [] },
+    { type: "feedback", runId: "q1", verdict: "bad", note: "too many assumptions" },
+    { type: "start", runId: "q2", ts: "2026-11-17T02:00:00Z", scoreBefore: 2 },
+    { type: "end", runId: "q2", ts: "2026-11-17T02:01:00Z", scoreAfter: 7.3, gateGoodAfter: false, gateBlockersAfter: ["specificity 1/10 is under 5"] },
+  ].map((e) => JSON.stringify(e)).join("\n");
+  const runs = parseLog(log);
+  const q = computeInsights(runs).quality;
+  assert.deepEqual(q.gate, { total: 2, passed: 1 });
+  assert.deepEqual(q.verdicts, { good: 0, ok: 0, bad: 1 });
+  assert.deepEqual(q.coverage, { covered: 1, assumed: 1, runs: 1 });
+});

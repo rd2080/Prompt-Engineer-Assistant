@@ -125,6 +125,11 @@
         <div id="ins-skip" class="bigline"></div>
       </div>
       <div style="grid-column: 1 / -1">
+        <h3>Gate, checklist and verdicts</h3>
+        <p class="note">Gate: overall 7, no dimension under 4, specificity at least 5. Checklist: goal, audience, constraints, output format, success check, examples. Only runs from 14.1.0 on have these.</p>
+        <div id="ins-quality" class="bigline"></div>
+      </div>
+      <div style="grid-column: 1 / -1">
         <h3>Score gain per run</h3>
         <p class="note" id="ins-gain-note"></p>
         <div id="ins-gain"></div>
@@ -173,8 +178,11 @@ function parseLog(text) {
     if (ev.type === "end") {
       run.finished = true; run.endTs = ev.ts; run.finalPrompt = ev.finalPrompt; run.scoreAfter = ev.scoreAfter;
       run.rounds = ev.rounds; run.skipped = !!ev.skipped; run.technique = ev.technique; run.examples = ev.examples;
+      run.gateGood = ev.gateGoodAfter; run.gateBlockers = ev.gateBlockersAfter;
       if (!run.ts) run.ts = ev.ts;
     }
+    if (ev.type === "feedback" && /^(good|ok|bad)$/.test(String(ev.verdict))) { run.verdict = ev.verdict; run.verdictNote = ev.note; }
+    if (ev.type === "before-use" && Array.isArray(ev.coverage)) run.coverage = ev.coverage;
     // Written by the conversation capture: the newest prompt shown, even when the
     // run ended in follow-up discussion and no end event was logged.
     if (ev.type === "latest-prompt") run.latest = ev;
@@ -240,7 +248,18 @@ function computeInsights(runs) {
     improved: gainValues.filter(function (g) { return g > 0; }).length,
     best: gains.length ? gains.slice().sort(function (a, b) { return b.gain - a.gain; })[0] : null
   };
-  return { dimensions: dimensions, dimensionRuns: withDims.length, skip: skip, techniques: techniques, gain: gain };
+  // Gate result, checklist coverage and the user's verdicts (logged from 14.1.0 and 14.2.0 on).
+  var gated = finished.filter(function (r) { return typeof r.gateGood === "boolean"; });
+  var gate = { total: gated.length, passed: gated.filter(function (r) { return r.gateGood; }).length };
+  var verdicts = { good: 0, ok: 0, bad: 0 };
+  asc.forEach(function (r) { if (r.verdict && verdicts.hasOwnProperty(r.verdict)) verdicts[r.verdict]++; });
+  var cov = { covered: 0, assumed: 0, runs: 0 };
+  asc.forEach(function (r) {
+    if (!r.coverage || !r.coverage.length) return;
+    cov.runs++;
+    r.coverage.forEach(function (c) { if (c.status === "covered") cov.covered++; else if (c.status === "assumed") cov.assumed++; });
+  });
+  return { dimensions: dimensions, dimensionRuns: withDims.length, skip: skip, techniques: techniques, gain: gain, quality: { gate: gate, verdicts: verdicts, coverage: cov } };
 }
 // INSIGHTS-END
 
@@ -303,6 +322,12 @@ function renderInsights(runs) {
 
   ins.techniques.forEach(function (t) { barRow(techBox, t.technique, t.pct, t.count + " runs (" + t.pct + "%), gain " + signed(t.avgGain)); });
   if (!ins.techniques.length) techBox.textContent = "No finished runs.";
+
+  var q = ins.quality, parts = [];
+  parts.push(q.gate.total ? "Passed the gate: " + q.gate.passed + " of " + q.gate.total + " finished runs" : "Gate: no runs logged with it yet");
+  parts.push(q.coverage.runs ? "Checklist: " + q.coverage.covered + " covered, " + q.coverage.assumed + " assumed (" + q.coverage.runs + " runs)" : "Checklist: none logged yet");
+  parts.push("Verdicts: " + q.verdicts.good + " good, " + q.verdicts.ok + " ok, " + q.verdicts.bad + " bad");
+  setText("ins-quality", parts.join(" | "));
 
   setText("ins-skip", ins.skip.total ? ins.skip.pct + "% (" + ins.skip.count + " of " + ins.skip.total + " finished runs)" : "-");
 
