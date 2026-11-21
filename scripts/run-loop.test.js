@@ -92,3 +92,8 @@ test("the skill says what to do when web search is denied for example sources", 
   assert.match(skill, /web search is denied or unavailable/);
   assert.match(skill, /unverified, not checked against a live page/);
 });
+
+test("typing /reprompt with no text shows a visible hint, not only model context", () => {
+  const out = buildOutput("/reprompt", {}, "run-empty");
+  assert.match(out.systemMessage, /Type your rough prompt after \/reprompt/);
+});

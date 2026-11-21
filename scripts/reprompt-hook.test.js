@@ -29,7 +29,7 @@ test("hook also accepts the plugin-qualified command name the slash menu shows",
 
 test("hook handles /reprompt with no text", () => {
   const out = buildOutput("/reprompt");
-  assert.equal(out.systemMessage, undefined);
+  assert.match(out.systemMessage, /Type your rough prompt after \/reprompt/);
   assert.match(out.hookSpecificOutput.additionalContext, /no prompt text/);
 });
 

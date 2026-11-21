@@ -83,6 +83,7 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   const threshold = thresholdFromEnv(env);
   if (!request) {
     return {
+      systemMessage: "Type your rough prompt after /reprompt, for example: /reprompt write a welcome email for my bakery.",
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
         additionalContext:
