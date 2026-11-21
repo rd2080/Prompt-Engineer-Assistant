@@ -117,3 +117,12 @@ test("the gate catches rm with any flag order and does not flag the word charge 
   assert.deepEqual(gatedHits("charge the battery"), []);
   assert.deepEqual(gatedHits("charge my card for the order"), ["spend"]);
 });
+
+test("the sentence that lists gated actions names all four of them (sentence-level drift guard)", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  const line = skill.split("\n").find((l) => /Ask before critical actions/.test(l) && /gated action/.test(l));
+  assert.ok(line, "no line lists the gated actions for the ask-before mode");
+  for (const g of GATED_ACTIONS) {
+    assert.ok(line.toLowerCase().includes(g.label.toLowerCase()), `gate list line is missing: ${g.label}`);
+  }
+});

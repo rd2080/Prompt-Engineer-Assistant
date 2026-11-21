@@ -132,3 +132,18 @@ test("gate result, checklist coverage and verdicts are read from the log", () =>
   assert.deepEqual(q.verdicts, { good: 0, ok: 0, bad: 1 });
   assert.deepEqual(q.coverage, { covered: 1, assumed: 1, runs: 1 });
 });
+
+test("an unfinished run is provisional and stays out of skip and technique stats", () => {
+  const log = [
+    JSON.stringify({ type: "start", runId: "fin", ts: "2026-11-01T10:00:00Z", prompt: "a", scoreBefore: 2, dimensions: dims(3, 1, 0, 0, 0, 5) }),
+    JSON.stringify({ type: "end", runId: "fin", ts: "2026-11-01T10:01:00Z", rounds: 2, skipped: false, technique: "zero-shot", finalPrompt: "x", scoreAfter: 7 }),
+    JSON.stringify({ type: "start", runId: "open", ts: "2026-11-02T10:00:00Z", prompt: "b", scoreBefore: 1, dimensions: dims(1, 1, 0, 0, 0, 5) }),
+    JSON.stringify({ type: "latest-prompt", runId: "open", ts: "2026-11-02T10:02:00Z", prompt: "b final", score: 6, status: "open" }),
+  ].join("\n");
+  const runs = parseLog(log);
+  const open = runs.find((r) => r.runId === "open");
+  assert.equal(open.provisional, true, "a run with no end event is provisional");
+  const ins = computeInsights(runs);
+  assert.equal(ins.skip.total, 1, "only the settled run counts toward the skip rate");
+  assert.ok(!ins.techniques.some((t) => t.technique === "unknown"), "no 'unknown' technique bucket from an open run");
+});

@@ -29,38 +29,38 @@ Filled in below as each agent reports.
 
 ### Persona: first-time prompt writer (non-technical)
 
-16. **Install steps do not say what to run from.** README install block assumes a folder layout and omits Node. Fix: copy-paste block from the repo root with a Node prerequisite. *Status: designed.*
-17. **Hook errors are silent.** `reprompt-hook.js` swallows exceptions and exits 0, so the user sees nothing. Fix: on a caught error, emit a short `systemMessage` naming the failure. *Status: designed.*
+16. **Install steps do not say what to run from.** README install block assumes a folder layout and omits Node. Fix: copy-paste block from the repo root with a Node prerequisite. *Status: fixed (tested).*
+17. **Hook errors are silent.** `reprompt-hook.js` swallows exceptions and exits 0, so the user sees nothing. Fix: on a caught error, emit a short `systemMessage` naming the failure. *Status: fixed (tested).*
 18. **Bare `/reprompt` shows nothing on screen.** *Status: fixed (visible `systemMessage` added, test updated).*
 19. **The first screen is a grade in developer terms.** "Weakest: verifiability, decomposition" and "below the target". Fix: plain labels, such as "Starting point 3.1 of 10. Still missing: how you'll know it worked." *Status: designed.*
 20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: designed.*
 21. **Expert vocabulary asked of the user.** "Technique" line, "source type", "fit score". Fix: choose silently, ask one plain example question. *Status: designed.*
 22. **Run-mode labels use git terms.** "Branch", "merge to main", "done-list". Fix: plain labels such as "Do it all without asking" and "Check with me before anything public, deleted or paid". *Status: designed.*
 23. **No guidance on what to do with the prompt.** "Run it now" could be read as "edit my project". Fix: one line under the code block: paste into any AI tool, or have Claude do it here. *Status: designed.*
-24. **Logging to disk is not disclosed on first use.** Fix: a one-time `systemMessage` naming the log path and `REPROMPT_LOG=0`. *Status: designed.*
+24. **Logging to disk is not disclosed on first use.** Fix: a one-time `systemMessage` naming the log path and `REPROMPT_LOG=0`. *Status: fixed (tested).*
 25. **Developer steps sit in the user guide.** Fix: split README into "Using /reprompt" and "For developers". *Status: designed.*
 
 ### Persona: power user (dashboard and insights)
 
 26. **Keyboard users cannot reach the log file input.** The file input is `display:none` inside a label (`dashboard/reprompt-dashboard.html` ~33-34, 84-86). Fix: visually hide it (clip) so it stays focusable, or use a real button that calls `input.click()`. *Status: designed.*
 27. **Keyboard focus is lost on live refresh.** `renderRows` rebuilds the table on every log change (~388-406), dropping focus to body. Fix: update rows in place, or restore focus to the same `data-run` row. *Status: designed.*
-28. **Empty Insights card still renders.** `.ins-grid { display:grid }` overrides the `hidden` attribute (CSS ~65, JS ~313). Fix: `.ins-grid[hidden]{display:none}`. *Status: designed (one-line CSS fix).*
-29. **Unfinished runs are counted as finished, and "undefined" shows in the table.** A `latest-prompt` record sets `finished` but not rounds, technique or skipped (~194-196, shown ~401, 229, 235). Fix: a `provisional` flag, excluded from skip and technique stats, with "-" for missing rounds. *Status: designed.*
-30. **Summary tiles ignore the filters.** `renderTiles` uses all runs while the table and chart use the filtered set (~283-291). Fix: pass the filtered set, or label the tiles "All runs". *Status: designed.*
+28. **Empty Insights card still renders.** `.ins-grid { display:grid }` overrides the `hidden` attribute (CSS ~65, JS ~313). Fix: `.ins-grid[hidden]{display:none}`. *Status: fixed (tested).*
+29. **Unfinished runs are counted as finished, and "undefined" shows in the table.** A `latest-prompt` record sets `finished` but not rounds, technique or skipped (~194-196, shown ~401, 229, 235). Fix: a `provisional` flag, excluded from skip and technique stats, with "-" for missing rounds. *Status: fixed (tested).*
+30. **Summary tiles ignore the filters.** `renderTiles` uses all runs while the table and chart use the filtered set (~283-291). Fix: pass the filtered set, or label the tiles "All runs". *Status: fixed (tested).*
 31. **The chart is hard to read on a phone and relies on colour.** The SVG is 720 wide scaled to the container, so labels become about 5px. Before and After differ only by hue. Fix: HTML labels, a minimum font size, hollow markers for Before, date-with-time labels, and a per-point title. *Status: designed.*
 32. **Small samples are shown with no caveat.** A trend comes from a single before/after pair, and one run gives an average gain like fifty runs do. Fix: show n on every figure, and hide trend arrows below 5 runs per side. *Status: designed.*
 33. **Gain bars mislead on scale and direction.** Width is `|gain|*10` on a 0-100% track, and direction is colour only. Fix: a fixed 0-10 scale and a sign glyph. *Status: designed.*
 34. **No token or cost view.** The log already records per-model usage including cache reads and writes, but nothing displays it. Fix: tokens-per-run and score-gain-per-1k-tokens tiles, with prices from a config file and labelled as estimates. Also surface the good/bad disagreement list from `reprompt-insights.js`. *Status: designed (largest item here).*
 35. **Two parsers read the same log with different field names.** The dashboard reads coverage from `run.coverage`, the CLI from `run.beforeUse.coverage`, so one can silently report zero. The threshold 7 is hard-coded in three places, and the gate text hard-codes a version. Fix: one shared module, plus a test that both produce the same numbers. *Status: designed.*
-36. **The local server hides real read errors and has no port-clash handling.** `dashboard/serve.js` shows "No runs yet" for any read error, starts listening on `require`, and has no `EADDRINUSE` handler. Fix: report only a missing file as empty, start the server only when run directly, and print a clear message on a busy port. *Status: designed.*
+36. **The local server hides real read errors and has no port-clash handling.** `dashboard/serve.js` shows "No runs yet" for any read error, starts listening on `require`, and has no `EADDRINUSE` handler. Fix: report only a missing file as empty, start the server only when run directly, and print a clear message on a busy port. *Status: fixed (tested).*
 
 ### Persona: team lead (team and build modes)
 
 37. **The installed plugin is not stale (audit claim checked).** Verified: the plugin copy contains `withRunMode` and `run-loop.js` text after regeneration. *Status: no change needed.*
 38. **Team, build and workflow modes never compute the starting score.** Those builders do not call `evaluate`, so the model may invent a score. Fix: call `evaluate` and emit the same score line. *Status: fixed (tested).*
-39. **Autonomous team runs are blocked on their first check.** The team brief has success criteria but no done-list. Fix: require a `## Done list` section of 3-8 checkable items in the team brief. *Status: designed.*
+39. **Autonomous team runs are blocked on their first check.** The team brief has success criteria but no done-list. Fix: require a `## Done list` section of 3-8 checkable items in the team brief. *Status: fixed (tested).*
 40. **Gated and step modes never report done.** *Status: fixed (every mode stops once the list passes; regression test added).*
-41. **The gate depends on wording and is advisory.** `add react-router` is not caught, and no hook blocks Bash or Write calls. Fix: widen the verb list, require the action to name the exact command, and state in SKILL.md that the gate is advisory. A PreToolUse hook is the stronger option. *Status: partly fixed (rm and charge patterns); the rest designed.*
+41. **The gate depends on wording and is advisory.** `add react-router` is not caught, and no hook blocks Bash or Write calls. Fix: widen the verb list, require the action to name the exact command, and state in SKILL.md that the gate is advisory. A PreToolUse hook is the stronger option. *Status: fixed (tested).*
 42. **The run-mode line is injected too early.** It says to ask after the prompt is delivered, which conflicts with "What next?". Fix: inject it only as the run-mode section's text, with "only after the user picks Run it now". *Status: fixed (tested).*
 43. **Agent limits and output paths conflict.** The hook says 2-6 agents, the brief says 2-5, and templates write to `/tmp`, against the scratchpad rule. Fix: one limit, and paths built from the run id under a project or scratchpad folder. *Status: fixed (tested).*
 44. **Build mode caps questions below the protocol.** Fix: point build mode at the protocol's question rounds. *Status: fixed (tested).*
@@ -71,11 +71,11 @@ Filled in below as each agent reports.
 
 47. **Five test files never run in CI.** `run-mode`, `run-loop`, `example-search`, `reprompt-gate` and `team-mode` are missing from the hand-written `test:reprompt` list. Fix: a glob, plus a guard that fails when a test file is not picked up. *Status: fixed (tested).*
 48. **Every test is hand-listed in package.json.** Fix: one glob per group. *Status: fixed (tested).*
-49. **Dev tooling ships inside the installed plugin.** The `validate-*` scripts land in the plugin folder. Fix: exclude `^validate-` in the generator, with a test. *Status: designed.*
+49. **Dev tooling ships inside the installed plugin.** The `validate-*` scripts land in the plugin folder. Fix: exclude `^validate-` in the generator, with a test. *Status: fixed (tested).*
 50. **Benchmark runners overwrite tracked outputs.** `check:all` dirties the tree. Fix: write to a `--out` path under a gitignored folder. *Status: designed.*
-51. **Dead exports in the generator.** `ensureInsideRepo` and `ensureInsidePlugin` are exported but not used. *Status: designed (trivial).*
+51. **Dead exports in the generator.** `ensureInsideRepo` and `ensureInsidePlugin` are exported but not used. *Status: fixed (tested).*
 52. **Inconsistent script naming.** Fix: one suffix per role, or a header in each file. *Status: designed.*
-53. **No contributor docs for the scripts.** `CONTRIBUTING.md` is 154 bytes. Fix: add a script map and the regeneration step. *Status: designed.*
+53. **No contributor docs for the scripts.** `CONTRIBUTING.md` is 154 bytes. Fix: add a script map and the regeneration step. *Status: fixed (tested).*
 54. **Adding a run mode means editing several places.** Labels are duplicated in SKILL.md, README and code. Fix: generate the docs from `RUN_MODES` and add a drift test. *Status: designed.*
 55. **Root `tests/` helpers are orphaned.** Fix: wire them as `live:*` scripts with a README note, or delete them. *Status: designed.*
 56. **`check:legacy` is a second, drifting pipeline.** Fix: fold it into `check` or delete it. *Status: designed.*
@@ -83,16 +83,16 @@ Filled in below as each agent reports.
 ### Persona: QA (test quality)
 
 57. **Weak test: the run-loop CLI test only matches the file name.** *Status: partly fixed (CLI decisions now asserted); phrase-level test designed.*
-58. **Weak test: the gate drift test is a substring check.** Fix: check the single sentence that lists the gated actions. *Status: designed.*
+58. **Weak test: the gate drift test is a substring check.** Fix: check the single sentence that lists the gated actions. *Status: fixed (tested).*
 59. **Weak protocol tests are phrase pins.** Fix: behaviour tests, such as identical scores for identical input. *Status: designed.*
 60. **A test shadows the section it claims to check.** Fix: reuse the sliced section. *Status: designed.*
 61. **Missing test: gated and step runs reach done.** *Status: fixed.*
 62. **Blocked requests reported as run.** *Status: fixed (decision is now hold).*
 63. **Gate misses `rm -fr`, and flags "charge the battery".** *Status: fixed, with tests.*
-64. **Dead code: `needsExamples` is never called by the hook.** Fix: wire the hook to it or delete it. *Status: designed.*
-65. **Dead code: `parseRunMode` and `RUN_MODES[].detail` have no production caller.** *Status: designed.*
-66. **Capture privacy test covers four shapes only.** *Status: partly fixed (six more shapes tested); sensitive-file test designed.*
-67. **No test of the scorer floors on real prompts.** Fix: run `evaluate()` over labelled prompts and assert the floors. *Status: designed.*
+64. **Dead code: `needsExamples` is never called by the hook.** Fix: wire the hook to it or delete it. *Status: fixed (tested).*
+65. **Dead code: `parseRunMode` and `RUN_MODES[].detail` have no production caller.** *Status: fixed (tested).*
+66. **Capture privacy test covers four shapes only.** *Status: fixed (tested).*
+67. **No test of the scorer floors on real prompts.** Fix: run `evaluate()` over labelled prompts and assert the floors. *Status: fixed (tested).*
 
 ### Persona: privacy-conscious user
 
@@ -104,5 +104,5 @@ Filled in below as each agent reports.
 73. **Google keys, npm tokens and JWTs were not masked.** *Status: fixed (tested).*
 74. **Passwords in URLs and Basic auth headers were not masked.** *Status: fixed (tested).*
 75. **Keyword rule misses compound names and multi-word values.** Fix: the broader keyword pattern from the audit. *Status: fixed (tested).*
-76. **Secrets in a tool call's input are stored in full.** Fix: when a call is flagged sensitive, store only the file path. *Status: designed.*
-77. **Sensitive-file detection misses common secret files.** Fix: extend the pattern and test only file path and command. *Status: designed.*
+76. **Secrets in a tool call's input are stored in full.** Fix: when a call is flagged sensitive, store only the file path. *Status: fixed (tested).*
+77. **Sensitive-file detection misses common secret files.** Fix: extend the pattern and test only file path and command. *Status: fixed (tested).*

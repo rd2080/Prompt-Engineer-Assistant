@@ -193,6 +193,7 @@ function parseLog(text) {
     if (!l) return;
     run.status = l.status; run.followUps = l.followUps;
     if (!run.finished || (l.status === "finished, changed in follow-up")) {
+      run.provisional = !run.finished; // no end event: rounds, technique and skip are unknown
       run.finished = true; run.finalPrompt = l.prompt; run.scoreAfter = l.score; run.endTs = l.ts;
     }
   });
@@ -227,17 +228,18 @@ function computeInsights(runs) {
   }).filter(function (d) { return d.avg !== null; }).sort(function (a, b) { return a.avg - b.avg; });
 
   // Skip rate among finished runs.
-  var skipped = finished.filter(function (r) { return r.skipped; }).length;
-  var skip = { count: skipped, total: finished.length, pct: finished.length ? Math.round(100 * skipped / finished.length) : null };
+  var settled = finished.filter(function (r) { return !r.provisional; });
+  var skipped = settled.filter(function (r) { return r.skipped; }).length;
+  var skip = { count: skipped, total: settled.length, pct: settled.length ? Math.round(100 * skipped / settled.length) : null };
 
   // Technique mix, with the average gain for each technique.
   var byTech = {};
-  finished.forEach(function (r) {
+  settled.forEach(function (r) {
     var t = r.technique || "unknown";
     (byTech[t] = byTech[t] || []).push(r.scoreAfter - r.scoreBefore);
   });
   var techniques = Object.keys(byTech).map(function (t) {
-    return { technique: t, count: byTech[t].length, pct: Math.round(100 * byTech[t].length / finished.length), avgGain: round1(mean(byTech[t])) };
+    return { technique: t, count: byTech[t].length, pct: Math.round(100 * byTech[t].length / settled.length), avgGain: round1(mean(byTech[t])) };
   }).sort(function (a, b) { return b.count - a.count || a.technique.localeCompare(b.technique); });
 
   // Score gain per run, oldest first.
@@ -273,8 +275,8 @@ function filtered() {
   var tech = $("f-tech").value, skip = $("f-skip").value;
   return allRuns.filter(function (r) {
     if (tech && r.technique !== tech) return false;
-    if (skip === "yes" && !(r.finished && r.skipped)) return false;
-    if (skip === "no" && !(r.finished && !r.skipped)) return false;
+    if (skip === "yes" && !(r.finished && !r.provisional && r.skipped)) return false;
+    if (skip === "no" && !(r.finished && !r.provisional && !r.skipped)) return false;
     return true;
   });
 }
@@ -288,7 +290,8 @@ function renderTiles(runs) {
   setText("t-after", fmt(avg(fin.map(function (r) { return r.scoreAfter; }).filter(isFinite))));
   var gains = fin.filter(function (r) { return isFinite(r.scoreBefore) && isFinite(r.scoreAfter); }).map(function (r) { return r.scoreAfter - r.scoreBefore; });
   setText("t-gain", gains.length ? signed(avg(gains)) : "-");
-  setText("t-skipped", fin.length ? Math.round(100 * fin.filter(function (r) { return r.skipped; }).length / fin.length) + "%" : "-");
+  var settledFin = fin.filter(function (r) { return !r.provisional; });
+  setText("t-skipped", settledFin.length ? Math.round(100 * settledFin.filter(function (r) { return r.skipped; }).length / settledFin.length) + "%" : "-");
 }
 
 function signed(n) { return (n > 0 ? "+" : "") + fmt(n); }
@@ -399,8 +402,9 @@ function renderRows(runs) {
     if (r.finished && r.scoreAfter > r.scoreBefore) after.classList.add("up");
     var t = cell(tr, "");
     if (r.technique) { var s = document.createElement("span"); s.className = "tag"; s.textContent = r.technique; t.appendChild(s); } else t.textContent = "-";
-    cell(tr, r.finished ? String(r.rounds) : "-", "num");
-    cell(tr, r.finished ? (r.skipped ? "yes" : "no") : "-");
+    var settledRun = r.finished && !r.provisional;
+    cell(tr, settledRun ? String(r.rounds) : "-", "num");
+    cell(tr, settledRun ? (r.skipped ? "yes" : "no") : "-");
     cell(tr, r.finished ? (r.examples || "-") : "-");
     tr.addEventListener("click", function () { openDetail(r); });
     tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDetail(r); } });
