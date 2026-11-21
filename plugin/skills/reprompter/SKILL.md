@@ -148,7 +148,7 @@ Ask once with `AskUserQuestion`: "How should I run this?" and the choices:
 
 Work on a branch, never push to main, and log the chosen mode with the run id. Only the user's pick starts the build; never guess a mode.
 
-The gate is advisory: nothing in Claude Code blocks a tool call, so you must call the run check yourself before each action. Before each action in a chosen run, call the run check and follow its answer. Pipe a JSON object into `node "${CLAUDE_SKILL_DIR}/scripts/run-loop.js"` with `mode`, `doneList` (the prompt's done-list), `results` (each done-item to true or false) and `action` (a short description of what you are about to do). If the answer is `ask`, stop and ask the user before doing it. If the answer is `blocked`, fix the done-list first. If the answer is `done`, stop and report. Otherwise carry on. Exit code 2 means the input was unreadable: fix it and call again.
+The gate is advisory: nothing in Claude Code blocks a tool call, so you must call the run check yourself before each action. Before each action in a chosen run, call the run check and follow its answer. Pipe a JSON object into `node "${CLAUDE_SKILL_DIR}/scripts/run-loop.js"` with `mode`, `doneList` (the prompt's done-list), `results` (each done-item to true or false) `action` (a short description of what you are about to do) and `statePath` (`.reprompt/runs/<run id>/progress.json`, so progress survives a context reset). If the answer is `ask`, stop and ask the user before doing it. If the answer is `blocked`, fix the done-list first. If the answer is `done`, stop and report. Otherwise carry on. Exit code 2 means the input was unreadable: fix it and call again.
 
 ### The verdict
 

@@ -3,10 +3,15 @@
 
 // The runtime check for a chosen run mode. The model calls this before each
 // action it is about to take, and follows the answer:
-//   stdin: {"mode": "autonomous|gated|step", "doneList": ["..."], "results": {"...": true}, "action": "..."}
+//   stdin: {"mode": "autonomous|gated|step", "doneList": ["..."], "results": {"...": true},
+//           "action": "...", "statePath": "optional file"}
 //   stdout: {"decision": "run|ask|hold|stop", "status": "continue|done|ask|blocked", "reason": "...", "gated": [...]}
+// With statePath, results from earlier calls are merged in and the merged results
+// are saved back, so a long run keeps its progress across context resets.
 // Exit 0 for any valid request, 2 for a request it cannot read.
 
+const fs = require("node:fs");
+const path = require("node:path");
 const { RUN_MODES, decideAction, gatedHits, loopStep } = require("./run-mode");
 
 function parseRequest(raw) {
@@ -27,8 +32,29 @@ function parseRequest(raw) {
   if (!results || typeof results !== "object" || Array.isArray(results)) {
     return { error: "results must be an object of done-item to true or false" };
   }
+  if (req.statePath !== undefined && (typeof req.statePath !== "string" || !req.statePath.trim())) {
+    return { error: "statePath must be a non-empty file path" };
+  }
   const action = req.action === undefined ? "" : String(req.action);
-  return { mode: req.mode, doneList, results, action };
+  return { mode: req.mode, doneList, results, action, statePath: req.statePath };
+}
+
+// Results saved by earlier calls. A missing or unreadable file means no earlier results.
+function loadState(file) {
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    return saved && saved.results && typeof saved.results === "object" && !Array.isArray(saved.results) ? saved.results : {};
+  } catch {
+    return {};
+  }
+}
+
+// Atomic write, owner-only. The folder is created if needed.
+function saveState(file, results) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, `${JSON.stringify({ results, updatedAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(tmp, file);
 }
 
 // decision: "run" (go ahead), "ask" (stop and ask the user), "hold" (fix the
@@ -52,7 +78,7 @@ function decide(req) {
 function main() {
   let raw = "";
   try {
-    raw = require("node:fs").readFileSync(0, "utf8");
+    raw = fs.readFileSync(0, "utf8");
   } catch {
     raw = "";
   }
@@ -61,9 +87,21 @@ function main() {
     process.stderr.write(`run-loop: ${req.error}\n`);
     process.exit(2);
   }
-  process.stdout.write(`${JSON.stringify(decide(req))}\n`);
+  if (req.statePath) {
+    req.results = { ...loadState(req.statePath), ...req.results };
+  }
+  const out = decide(req);
+  if (req.statePath) {
+    try {
+      saveState(req.statePath, req.results);
+    } catch (err) {
+      process.stderr.write(`run-loop: could not save progress to ${req.statePath}: ${err.message}\n`);
+      process.exit(2);
+    }
+  }
+  process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
 if (require.main === module) main();
 
-module.exports = { parseRequest, decide };
+module.exports = { parseRequest, decide, loadState, saveState };

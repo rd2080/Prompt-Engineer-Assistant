@@ -54,7 +54,7 @@ test("CLI exits 2 on input it cannot read, with a reason", () => {
 
 test("parseRequest fills defaults for optional fields", () => {
   const req = parseRequest(JSON.stringify({ mode: "step" }));
-  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "" });
+  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "", statePath: undefined });
 });
 
 test("loopStep refuses an empty done-list only in autonomous mode", () => {
@@ -125,4 +125,31 @@ test("the sentence that lists gated actions names all four of them (sentence-lev
   for (const g of GATED_ACTIONS) {
     assert.ok(line.toLowerCase().includes(g.label.toLowerCase()), `gate list line is missing: ${g.label}`);
   }
+});
+
+test("progress saved in a state file survives across separate calls", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-state-"));
+  const statePath = path.join(dir, "state", "run.json");
+  const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
+  const base = { mode: "autonomous", doneList: ["site builds", "tests pass"], statePath };
+  const first = JSON.parse(call({ ...base, results: { "site builds": true }, action: "write page" }).stdout);
+  assert.equal(first.status, "continue");
+  // A later call, after a context reset, sends only the new result.
+  const second = JSON.parse(call({ ...base, results: { "tests pass": true }, action: "final check" }).stdout);
+  assert.equal(second.status, "done", "the earlier result must still count");
+  const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
+  assert.deepEqual(saved.results, { "site builds": true, "tests pass": true });
+  assert.equal(fs.statSync(statePath).mode & 0o777, 0o600);
+});
+
+test("a state path that is not a string is refused", () => {
+  const r = runCli(JSON.stringify({ mode: "step", statePath: 42 }));
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /statePath/);
+});
+
+test("the skill tells the model to keep progress in a state file", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /statePath/);
+  assert.match(skill, /progress survives a context reset/);
 });

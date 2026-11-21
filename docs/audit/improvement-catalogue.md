@@ -17,7 +17,7 @@ Branch: `improvements/audit-round-1`. Each item has a persona, the evidence, the
 8. **Mixed-case gate phrasing.** SKILL.md writes the gate in lower case, the code in title case. Fix: the drift test compares case-insensitively. *Status: fixed.*
 9. **Example validator is not called by the flow.** The skill has no step that pipes search results through `example-search.js`. Fix: add that step to 6b. *Status: designed.*
 10. **Scorer floors are the only quality guard.** A long, keyword-stuffed prompt can clear 7/10. Fix: add fixture prompts to the test suite that must score below the gate. *Status: designed.*
-11. **The autonomous loop has no persisted state.** A long build can lose track of the done-list across context resets. Fix: write the done-list and results to a file under the run directory and read it back each iteration. *Status: designed.*
+11. **The autonomous loop has no persisted state.** A long build can lose track of the done-list across context resets. Fix: write the done-list and results to a file under the run directory and read it back each iteration. *Status: fixed (tested).*
 12. **Run mode is not recorded by the hook.** The run log records the mode only if the skill remembers to log it. Fix: the hook records the chosen mode from the next user message. *Status: designed.*
 13. **Plugin copies of scripts are hand-synced.** `plugin/` is generated, so a fix made in `scripts/` needs regenerating. The package check catches it, but only at commit time. Fix: run `package:plugin` in a pre-commit hook. *Status: designed.*
 14. **Dead tests of a feature with no runtime path.** Some run-mode tests check text, not behaviour. Fix: replace text checks with the `run-loop` CLI tests. *Status: partly fixed (CLI tests added).*
@@ -33,7 +33,7 @@ Filled in below as each agent reports.
 17. **Hook errors are silent.** `reprompt-hook.js` swallows exceptions and exits 0, so the user sees nothing. Fix: on a caught error, emit a short `systemMessage` naming the failure. *Status: fixed (tested).*
 18. **Bare `/reprompt` shows nothing on screen.** *Status: fixed (visible `systemMessage` added, test updated).*
 19. **The first screen is a grade in developer terms.** "Weakest: verifiability, decomposition" and "below the target". Fix: plain labels, such as "Starting point 3.1 of 10. Still missing: how you'll know it worked." *Status: designed.*
-20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: designed.*
+20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: not changed. Conflicts with your requirement of no limit on questions; a visible round counter (no cap) is the compromise to choose.*
 21. **Expert vocabulary asked of the user.** "Technique" line, "source type", "fit score". Fix: choose silently, ask one plain example question. *Status: designed.*
 22. **Run-mode labels use git terms.** "Branch", "merge to main", "done-list". Fix: plain labels such as "Do it all without asking" and "Check with me before anything public, deleted or paid". *Status: designed.*
 23. **No guidance on what to do with the prompt.** "Run it now" could be read as "edit my project". Fix: one line under the code block: paste into any AI tool, or have Claude do it here. *Status: designed.*
