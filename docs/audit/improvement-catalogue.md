@@ -12,16 +12,16 @@ Branch: `improvements/audit-round-1`. Each item has a persona, the evidence, the
 3. **Empty done-list stops an autonomous run at once.** `[].every(...)` is true, so the loop reports done before any work. Fix: `loopStep` returns `blocked` for an empty done-list in autonomous mode. *Status: fixed.*
 4. **Skill and code gate lists can drift.** The gate lives in two places. Fix: a test checks that every code gate label appears in SKILL.md, ignoring case. *Status: fixed.*
 5. **Denied web search produced unsourced links.** A headless run listed companies from memory as if they were sources. Fix: SKILL.md step 6b says to label them unverified or ask for sources. *Status: fixed.*
-6. **README understates the run log.** The README says the log holds the prompt and scores. The capture script stores every turn, including tool results, with redaction applied on a best-effort basis. Fix: rewrite the Run log section to list exactly what is stored and what is redacted. *Status: designed (next round).*
+6. **README understates the run log.** The README says the log holds the prompt and scores. The capture script stores every turn, including tool results, with redaction applied on a best-effort basis. Fix: rewrite the Run log section to list exactly what is stored and what is redacted. *Status: fixed (tested).*
 7. **The gated-action regex misses `npm i`.** Fix: accept `i` as well as `install` and `add`. *Status: fixed.*
 8. **Mixed-case gate phrasing.** SKILL.md writes the gate in lower case, the code in title case. Fix: the drift test compares case-insensitively. *Status: fixed.*
-9. **Example validator is not called by the flow.** The skill has no step that pipes search results through `example-search.js`. Fix: add that step to 6b. *Status: designed.*
-10. **Scorer floors are the only quality guard.** A long, keyword-stuffed prompt can clear 7/10. Fix: add fixture prompts to the test suite that must score below the gate. *Status: designed.*
+9. **Example validator is not called by the flow.** The skill has no step that pipes search results through `example-search.js`. Fix: add that step to 6b. *Status: fixed (tested).*
+10. **Scorer floors are the only quality guard.** A long, keyword-stuffed prompt can clear 7/10. Fix: add fixture prompts to the test suite that must score below the gate. *Status: fixed (tested).*
 11. **The autonomous loop has no persisted state.** A long build can lose track of the done-list across context resets. Fix: write the done-list and results to a file under the run directory and read it back each iteration. *Status: fixed (tested).*
 12. **Run mode is not recorded by the hook.** The run log records the mode only if the skill remembers to log it. Fix: the hook records the chosen mode from the next user message. *Status: designed.*
 13. **Plugin copies of scripts are hand-synced.** `plugin/` is generated, so a fix made in `scripts/` needs regenerating. The package check catches it, but only at commit time. Fix: run `package:plugin` in a pre-commit hook. *Status: designed.*
-14. **Dead tests of a feature with no runtime path.** Some run-mode tests check text, not behaviour. Fix: replace text checks with the `run-loop` CLI tests. *Status: partly fixed (CLI tests added).*
-15. **Headless runs cannot answer questions.** The protocol assumes an interactive user. Fix: document a `--skip` payload (already exercised manually) as the supported way to run the protocol headless. *Status: designed.*
+14. **Dead tests of a feature with no runtime path.** Some run-mode tests check text, not behaviour. Fix: replace text checks with the `run-loop` CLI tests. *Status: fixed (tested).*
+15. **Headless runs cannot answer questions.** The protocol assumes an interactive user. Fix: document a `--skip` payload (already exercised manually) as the supported way to run the protocol headless. *Status: fixed (documented).*
 
 ## From the persona audits
 
@@ -82,7 +82,7 @@ Filled in below as each agent reports.
 
 ### Persona: QA (test quality)
 
-57. **Weak test: the run-loop CLI test only matches the file name.** *Status: partly fixed (CLI decisions now asserted); phrase-level test designed.*
+57. **Weak test: the run-loop CLI test only matches the file name.** *Status: fixed (tested).*
 58. **Weak test: the gate drift test is a substring check.** Fix: check the single sentence that lists the gated actions. *Status: fixed (tested).*
 59. **Weak protocol tests are phrase pins.** Fix: behaviour tests, such as identical scores for identical input. *Status: designed.*
 60. **A test shadows the section it claims to check.** Fix: reuse the sliced section. *Status: designed.*

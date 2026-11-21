@@ -87,6 +87,16 @@ Then type `/reprompt` followed by your rough prompt. To install it for good, add
 
 `dashboard/reprompt-dashboard.html` is a single page (no build step) that charts your runs. Open it in a browser, then pick `~/.reprompter/reprompt-log.jsonl` (or drop it on the page). It only reads the file; nothing leaves your machine. Use "Load sample data" to preview it. It was built from a prompt written by `/reprompt`.
 
+## Running it without a chat window
+
+The protocol asks questions, and a non-interactive run cannot answer them. To test the plugin from a terminal, say in the prompt that you skip the questions:
+
+```bash
+claude -p "/reprompt <your rough prompt>. I skip the questions: use assumptions and show the final prompt." --plugin-dir ./plugin
+```
+
+The run then shows the starting score, the technique, and the run-mode question, and lists each assumption it made.
+
 ## Tests
 
 ```bash

@@ -153,3 +153,9 @@ test("the skill tells the model to keep progress in a state file", () => {
   assert.match(skill, /statePath/);
   assert.match(skill, /progress survives a context reset/);
 });
+
+test("the skill runs the example validator on search results before showing them", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /scripts\/example-search\.js/);
+  assert.match(skill, /If it exits 1/);
+});

@@ -50,3 +50,10 @@ test("team briefs ask for a done-list, and the skill says the gate is advisory",
   const skill = fs.readFileSync(path.join(root, "SKILL.md"), "utf8");
   assert.match(skill, /The gate is advisory/);
 });
+
+test("the README documents the headless run and it names a real plugin folder", () => {
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  assert.match(readme, /## Running it without a chat window/);
+  assert.match(readme, /--plugin-dir \.\/plugin/);
+  assert.ok(fs.existsSync(path.join(root, "plugin")));
+});
