@@ -93,8 +93,14 @@ const SCHEMA_VERSION = 3;
 function appendEvent(event, env = process.env) {
   if (!enabled(env)) return false;
   const file = logPath(env);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event })}\n`);
+  // Owner-only: prompts and turn contents must not be readable by other local accounts.
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event })}\n`, { mode: 0o600 });
+  try {
+    fs.chmodSync(file, 0o600); // tighten a log written before this change
+  } catch {
+    /* best effort: a missing or foreign file is not a reason to fail the run */
+  }
   return true;
 }
 

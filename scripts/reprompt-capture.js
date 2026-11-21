@@ -56,6 +56,12 @@ const SECRET_PATTERNS = [
   [/\bAKIA[0-9A-Z]{16}\b/g, "[redacted key]"],
   [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, "[redacted token]"],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, "Bearer [redacted]"],
+  [/\b(?:sk|pk|rk)[_-](?:live|test)[_-][A-Za-z0-9]{16,}/g, "[redacted key]"], // Stripe uses underscores
+  [/\bAIza[0-9A-Za-z_-]{35}/g, "[redacted key]"], // Google API keys
+  [/\bnpm_[A-Za-z0-9]{36}/g, "[redacted token]"], // npm access tokens
+  [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "[redacted token]"], // JWTs
+  [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+:)[^\s@/"']+@/gi, "$1[redacted]@"], // passwords in URLs
+  [/\b(Basic)\s+[A-Za-z0-9+/=]{8,}/gi, "$1 [redacted]"], // Basic auth headers
   [/((?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*[:=]\s*["']?)[^\s"',;}]{4,}/gi, "$1[redacted]"],
 ];
 
@@ -348,7 +354,7 @@ function backfill(env = process.env, projectsDir) {
   return out;
 }
 
-module.exports = { noteLatestPrompt, typedText, readTranscript, entryToTurn, sliceForRun, captureRun, findTranscript, hook, backfill, isRealUserMessage };
+module.exports = { noteLatestPrompt, typedText, readTranscript, entryToTurn, sliceForRun, captureRun, findTranscript, hook, backfill, isRealUserMessage, redact };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
