@@ -57,20 +57,20 @@ Filled in below as each agent reports.
 ### Persona: team lead (team and build modes)
 
 37. **The installed plugin is not stale (audit claim checked).** Verified: the plugin copy contains `withRunMode` and `run-loop.js` text after regeneration. *Status: no change needed.*
-38. **Team, build and workflow modes never compute the starting score.** Those builders do not call `evaluate`, so the model may invent a score. Fix: call `evaluate` and emit the same score line. *Status: designed.*
+38. **Team, build and workflow modes never compute the starting score.** Those builders do not call `evaluate`, so the model may invent a score. Fix: call `evaluate` and emit the same score line. *Status: fixed (tested).*
 39. **Autonomous team runs are blocked on their first check.** The team brief has success criteria but no done-list. Fix: require a `## Done list` section of 3-8 checkable items in the team brief. *Status: designed.*
 40. **Gated and step modes never report done.** *Status: fixed (every mode stops once the list passes; regression test added).*
 41. **The gate depends on wording and is advisory.** `add react-router` is not caught, and no hook blocks Bash or Write calls. Fix: widen the verb list, require the action to name the exact command, and state in SKILL.md that the gate is advisory. A PreToolUse hook is the stronger option. *Status: partly fixed (rm and charge patterns); the rest designed.*
-42. **The run-mode line is injected too early.** It says to ask after the prompt is delivered, which conflicts with "What next?". Fix: inject it only as the run-mode section's text, with "only after the user picks Run it now". *Status: designed.*
-43. **Agent limits and output paths conflict.** The hook says 2-6 agents, the brief says 2-5, and templates write to `/tmp`, against the scratchpad rule. Fix: one limit, and paths built from the run id under a project or scratchpad folder. *Status: designed.*
-44. **Build mode caps questions below the protocol.** Fix: point build mode at the protocol's question rounds. *Status: designed.*
-45. **Team profile routing picks the wrong profile on mixed requests.** "launch the backend API" routes to marketing. Fix: pick the profile with the most keyword hits. *Status: designed.*
-46. **The workflow command points at a script that does not exist in the user's project.** Fix: emit the absolute script path via `__dirname`. *Status: designed.*
+42. **The run-mode line is injected too early.** It says to ask after the prompt is delivered, which conflicts with "What next?". Fix: inject it only as the run-mode section's text, with "only after the user picks Run it now". *Status: fixed (tested).*
+43. **Agent limits and output paths conflict.** The hook says 2-6 agents, the brief says 2-5, and templates write to `/tmp`, against the scratchpad rule. Fix: one limit, and paths built from the run id under a project or scratchpad folder. *Status: fixed (tested).*
+44. **Build mode caps questions below the protocol.** Fix: point build mode at the protocol's question rounds. *Status: fixed (tested).*
+45. **Team profile routing picks the wrong profile on mixed requests.** "launch the backend API" routes to marketing. Fix: pick the profile with the most keyword hits. *Status: fixed (tested).*
+46. **The workflow command points at a script that does not exist in the user's project.** Fix: emit the absolute script path via `__dirname`. *Status: fixed (tested).*
 
 ### Persona: maintainer and contributor
 
-47. **Five test files never run in CI.** `run-mode`, `run-loop`, `example-search`, `reprompt-gate` and `team-mode` are missing from the hand-written `test:reprompt` list. Fix: a glob, plus a guard that fails when a test file is not picked up. *Status: designed (next round; highest-value maintainer fix).*
-48. **Every test is hand-listed in package.json.** Fix: one glob per group. *Status: designed.*
+47. **Five test files never run in CI.** `run-mode`, `run-loop`, `example-search`, `reprompt-gate` and `team-mode` are missing from the hand-written `test:reprompt` list. Fix: a glob, plus a guard that fails when a test file is not picked up. *Status: fixed (tested).*
+48. **Every test is hand-listed in package.json.** Fix: one glob per group. *Status: fixed (tested).*
 49. **Dev tooling ships inside the installed plugin.** The `validate-*` scripts land in the plugin folder. Fix: exclude `^validate-` in the generator, with a test. *Status: designed.*
 50. **Benchmark runners overwrite tracked outputs.** `check:all` dirties the tree. Fix: write to a `--out` path under a gitignored folder. *Status: designed.*
 51. **Dead exports in the generator.** `ensureInsideRepo` and `ensureInsidePlugin` are exported but not used. *Status: designed (trivial).*
@@ -96,13 +96,13 @@ Filled in below as each agent reports.
 
 ### Persona: privacy-conscious user
 
-68. **README understates what is stored.** It lists prompts and scores, but the capture keeps every turn, tool results and reasoning. Fix: document it exactly, plus a `--purge <runId>` command. *Status: designed (high priority).*
+68. **README understates what is stored.** It lists prompts and scores, but the capture keeps every turn, tool results and reasoning. Fix: document it exactly, plus a `--purge <runId>` command. *Status: fixed (tested).*
 69. **Log and database are world-readable.** *Status: fixed (directory 0700, file 0600, existing file tightened; tested).*
-70. **Start, round and feedback events bypass redaction.** Fix: redact every event in one place inside `appendEvent`. *Status: designed.*
-71. **Project memory stores secrets unmasked and sends them back to the model.** Fix: run the same patterns in `saveFact` and refuse on a match. *Status: designed (high priority).*
+70. **Start, round and feedback events bypass redaction.** Fix: redact every event in one place inside `appendEvent`. *Status: fixed (tested).*
+71. **Project memory stores secrets unmasked and sends them back to the model.** Fix: run the same patterns in `saveFact` and refuse on a match. *Status: fixed (tested).*
 72. **Stripe live keys were not masked.** *Status: fixed (underscore form, tested).*
 73. **Google keys, npm tokens and JWTs were not masked.** *Status: fixed (tested).*
 74. **Passwords in URLs and Basic auth headers were not masked.** *Status: fixed (tested).*
-75. **Keyword rule misses compound names and multi-word values.** Fix: the broader keyword pattern from the audit. *Status: designed.*
+75. **Keyword rule misses compound names and multi-word values.** Fix: the broader keyword pattern from the audit. *Status: fixed (tested).*
 76. **Secrets in a tool call's input are stored in full.** Fix: when a call is flagged sensitive, store only the file path. *Status: designed.*
 77. **Sensitive-file detection misses common secret files.** Fix: extend the pattern and test only file path and command. *Status: designed.*
