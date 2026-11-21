@@ -1,0 +1,28 @@
+"use strict";
+// Guard: every scripts/*.test.js must be run by some npm script. Without this,
+// a new test file can exist and never run (seven did, until this guard).
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const wired = JSON.stringify(pkg.scripts);
+
+test("every scripts/*.test.js is run by some npm script", () => {
+  const files = fs.readdirSync(__dirname).filter((f) => f.endsWith(".test.js"));
+  const unwired = files.filter((f) => !wired.includes(`scripts/${f}`));
+  assert.deepEqual(unwired, [], `test files no npm script runs: ${unwired.join(", ")}`);
+});
+
+test("every npm test script points at a file that exists", () => {
+  const missing = [];
+  for (const [name, cmd] of Object.entries(pkg.scripts)) {
+    if (!name.startsWith("test:")) continue;
+    for (const m of String(cmd).matchAll(/scripts\/[\w.-]+\.test\.js/g)) {
+      if (!fs.existsSync(path.join(root, m[0]))) missing.push(`${name}: ${m[0]}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});

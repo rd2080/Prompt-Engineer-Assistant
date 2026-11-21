@@ -47,27 +47,9 @@ const SKIP_ATTACHMENTS = new Set([
 ]);
 const COMMAND_RE = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s|$)/;
 
-// Secrets are masked before anything is written to the log: common key formats, private keys,
-// bearer tokens and "password=..." style pairs. A best effort, not a guarantee.
-const SECRET_PATTERNS = [
-  [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[redacted private key]"],
-  [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, "[redacted key]"],
-  [/\b(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}/g, "[redacted token]"],
-  [/\bAKIA[0-9A-Z]{16}\b/g, "[redacted key]"],
-  [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, "[redacted token]"],
-  [/\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/g, "Bearer [redacted]"],
-  [/\b(?:sk|pk|rk)[_-](?:live|test)[_-][A-Za-z0-9]{16,}/g, "[redacted key]"], // Stripe uses underscores
-  [/\bAIza[0-9A-Za-z_-]{35}/g, "[redacted key]"], // Google API keys
-  [/\bnpm_[A-Za-z0-9]{36}/g, "[redacted token]"], // npm access tokens
-  [/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "[redacted token]"], // JWTs
-  [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+:)[^\s@/"']+@/gi, "$1[redacted]@"], // passwords in URLs
-  [/\b(Basic)\s+[A-Za-z0-9+/=]{8,}/gi, "$1 [redacted]"], // Basic auth headers
-  [/((?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*[:=]\s*["']?)[^\s"',;}]{4,}/gi, "$1[redacted]"],
-];
-
-function redact(text) {
-  return SECRET_PATTERNS.reduce((t, [re, to]) => t.replace(re, to), text);
-}
+// Secrets are masked before anything is written to the log. The patterns live in
+// redact.js, shared with project memory.
+const { redact } = require("./redact");
 
 // Tool calls that read or show a file likely to hold secrets: their results are not stored.
 const SENSITIVE_RE = /(?:^|[\s"'/])\.env(?:\.[\w-]+)?(?=$|[\s"'])|\.(?:pem|key|p12|pfx|kdbx)\b|secret|credential|id_rsa|\.npmrc|\.netrc/i;

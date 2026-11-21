@@ -59,6 +59,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { scorePrompt } = require("./scorer");
 const { evaluate: gateOf } = require("./reprompt-score");
+const { redact } = require("./redact");
 
 function logPath(env = process.env) {
   return env.REPROMPT_LOG_PATH || path.join(os.homedir(), ".reprompter", "reprompt-log.jsonl");
@@ -90,12 +91,22 @@ function newRunId() {
 // and are treated as version 1. Bump this when a field changes meaning.
 const SCHEMA_VERSION = 3;
 
+// Masks secret-shaped text in every string value, so no event type can bypass it
+// (start, round, end, feedback, turn). Structure is kept, so the line stays valid JSON.
+function scrub(value) {
+  if (typeof value === "string") return redact(value);
+  if (Array.isArray(value)) return value.map(scrub);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrub(v)]));
+  return value;
+}
+
 function appendEvent(event, env = process.env) {
   if (!enabled(env)) return false;
   const file = logPath(env);
   // Owner-only: prompts and turn contents must not be readable by other local accounts.
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  fs.appendFileSync(file, `${JSON.stringify({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event })}\n`, { mode: 0o600 });
+  const line = JSON.stringify(scrub({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event }));
+  fs.appendFileSync(file, `${line}\n`, { mode: 0o600 });
   try {
     fs.chmodSync(file, 0o600); // tighten a log written before this change
   } catch {
@@ -512,12 +523,42 @@ function argValue(args, name) {
   return i === -1 ? undefined : args[i + 1];
 }
 
-module.exports = { parseKeyValues, roundFromText, finishFromText, deriveRun, deliveredPrompt, recoverLogCalls, SCHEMA_VERSION, checkLog, logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns };
+module.exports = { parseKeyValues, roundFromText, finishFromText, deriveRun, deliveredPrompt, recoverLogCalls, SCHEMA_VERSION, checkLog, logPath, enabled, rulesHash, formatRunFull, newRunId, appendEvent, logStart, logEnd, logEvent, readEvents, joinRuns, formatRuns, purgeRun };
+
+// Removes every line of one run from the log. Returns the number of lines removed.
+// Written to a temp file and renamed, so a crash cannot leave a half-written log.
+function purgeRun(runId, env = process.env) {
+  if (!runId) return 0;
+  const file = logPath(env);
+  let lines;
+  try {
+    lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+  } catch {
+    return 0;
+  }
+  const keep = lines.filter((line) => {
+    try {
+      return JSON.parse(line).runId !== runId;
+    } catch {
+      return true; // never drop a line we cannot read
+    }
+  });
+  const removed = lines.length - keep.length;
+  if (removed === 0) return 0;
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, keep.map((l) => `${l}\n`).join(""), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+  return removed;
+}
 
 if (require.main === module) {
   try {
     const args = process.argv.slice(2);
-    if (args.includes("--show")) {
+    if (args.includes("--purge")) {
+      const id = argValue(args, "--purge");
+      const removed = purgeRun(id);
+      process.stdout.write(removed ? `Removed ${removed} line(s) for run ${id}.\n` : `No lines found for run ${id}.\n`);
+    } else if (args.includes("--show")) {
       const last = Number(argValue(args, "--last")) || 0;
       let runs = joinRuns(readEvents());
       if (last > 0) runs = runs.slice(-last);

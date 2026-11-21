@@ -46,3 +46,15 @@ test("the log file and folder are created owner-only", { skip: process.platform 
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   assert.equal(fs.statSync(path.dirname(file)).mode & 0o777, 0o700);
 });
+
+test("a secret typed into a /reprompt request never reaches the log file", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rp-scrub-"));
+  const file = path.join(dir, "log.jsonl");
+  const env = { REPROMPT_LOG_PATH: file, REPROMPT_LOG: "1" };
+  const fakeKey = ["sk", "live", "4eC39HqLyjWDarjtT1zdp7dc"].join("_");
+  appendEvent({ event: "start", prompt: `charge with key ${fakeKey} and password=hunter2hunter2`, runId: "r1" }, env);
+  const written = fs.readFileSync(file, "utf8");
+  assert.ok(!written.includes("4eC39"), "stripe key leaked into the log");
+  assert.ok(!written.includes("hunter2hunter2"), "password leaked into the log");
+  assert.doesNotThrow(() => JSON.parse(written.trim()), "log line must stay valid JSON");
+});

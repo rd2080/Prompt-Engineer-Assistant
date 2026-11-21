@@ -8,6 +8,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { containsSecret } = require("./redact");
 
 const MAX_FACTS = 40;
 const MAX_VALUE = 300;
@@ -91,6 +92,8 @@ function saveFact(cwd, key, value, source = "user", env = process.env) {
     const k = slug(key);
     const v = String(value == null ? "" : value).trim().slice(0, MAX_VALUE);
     if (!k || !v) return { ok: false, reason: "empty key or value" };
+    // A secret would be sent back to the model on every later run, so refuse it here.
+    if (containsSecret(v) || containsSecret(`${k}=${v}`)) return { ok: false, reason: "value looks like a secret; not saved" };
     return withLock(cwd, () => {
       const facts = readRaw(cwd);
       const entry = { key: k, value: v, source: String(source || "user"), savedAt: new Date().toISOString() };

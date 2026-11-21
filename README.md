@@ -52,7 +52,24 @@ You then pick which source type to use as examples. Suggestions without a link a
 
 ## Run log
 
-Every `/reprompt` run is saved on your machine in `~/.reprompter/reprompt-log.jsonl`: your original prompt, the final prompt, both scores, the technique, question rounds and whether you skipped. Nothing is sent anywhere. Read it with `node plugin/skills/reprompter/scripts/reprompt-log.js --show`. Turn it off with `REPROMPT_LOG=0`.
+Every `/reprompt` run is saved on your machine in `~/.reprompter/reprompt-log.jsonl`. Nothing is sent anywhere.
+
+**What is stored:**
+- Your original prompt and the final prompt, both scores, the technique, the question rounds and the answers you gave, whether you skipped, and your verdict.
+- A copy of the whole conversation for that run, turn by turn: your messages, Claude's replies, tool calls with their inputs, tool results (cut at 50,000 characters each), and token usage.
+- The working folder, the session id and the transcript path.
+
+**What is masked before it is written:** common key and token formats (OpenAI-style, GitHub, Slack, AWS, Stripe, Google, npm, JWT), private key blocks, Bearer and Basic auth values, passwords in URLs, and `password=`, `secret=`, `token=` style values. Masking is best effort, not a guarantee.
+
+**What is not stored:** tool results from files that look sensitive (`.env`, `.pem`, `.key`, `id_rsa`, `.npmrc`, `.netrc`, credential and secret files). The tool call is recorded, but its result is replaced with a marker.
+
+**Project memory** (`.reprompt/project-memory.json` in the project folder) holds the stable facts you save, such as stack and test command. A value that looks like a secret is refused and not saved.
+
+**Your controls:**
+- Read the log: `node plugin/skills/reprompter/scripts/reprompt-log.js --show`.
+- Delete one run: `node plugin/skills/reprompter/scripts/reprompt-log.js --purge <run id>`.
+- Turn logging off: `REPROMPT_LOG=0`.
+- The files are owner-only (folder 0700, file 0600).
 
 ## Install
 
