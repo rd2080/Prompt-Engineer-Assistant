@@ -96,6 +96,7 @@
     <div class="tile"><div class="label">Average score after</div><div class="value" id="t-after">-</div></div>
     <div class="tile"><div class="label">Average gain per run</div><div class="value" id="t-gain">-</div></div>
     <div class="tile"><div class="label">Runs skipped</div><div class="value" id="t-skipped">-</div></div>
+    <div class="tile"><div class="label">Tokens per run (estimate)</div><div class="value" id="t-tokens">-</div></div>
   </section>
 
   <section class="card">
@@ -181,6 +182,13 @@ function parseLog(text) {
       run.rounds = ev.rounds; run.skipped = !!ev.skipped; run.technique = ev.technique; run.examples = ev.examples;
       run.gateGood = ev.gateGoodAfter; run.gateBlockers = ev.gateBlockersAfter;
       if (!run.ts) run.ts = ev.ts;
+    }
+    if (ev.type === "turn" && ev.usage && typeof ev.usage === "object") {
+      var u = run.tokens || (run.tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+      u.input += Number(ev.usage.input_tokens) || 0;
+      u.output += Number(ev.usage.output_tokens) || 0;
+      u.cacheRead += Number(ev.usage.cache_read_input_tokens) || 0;
+      u.cacheWrite += Number(ev.usage.cache_creation_input_tokens) || 0;
     }
     if (ev.type === "feedback" && /^(good|ok|bad)$/.test(String(ev.verdict))) { run.verdict = ev.verdict; run.verdictNote = ev.note; }
     if (ev.type === "before-use" && Array.isArray(ev.coverage)) run.coverage = ev.coverage;
@@ -291,6 +299,10 @@ function renderTiles(runs) {
   var gains = fin.filter(function (r) { return isFinite(r.scoreBefore) && isFinite(r.scoreAfter); }).map(function (r) { return r.scoreAfter - r.scoreBefore; });
   setText("t-gain", gains.length ? signed(avg(gains)) : "-");
   var settledFin = fin.filter(function (r) { return !r.provisional; });
+  var withTokens = runs.filter(function (r) { return r.tokens; });
+  setText("t-tokens", withTokens.length
+    ? String(Math.round(withTokens.reduce(function (t, r) { return t + r.tokens.input + r.tokens.output; }, 0) / withTokens.length))
+    : "-");
   setText("t-skipped", settledFin.length ? Math.round(100 * settledFin.filter(function (r) { return r.skipped; }).length / settledFin.length) + "%" : "-");
 }
 

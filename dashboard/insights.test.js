@@ -147,3 +147,14 @@ test("an unfinished run is provisional and stays out of skip and technique stats
   assert.equal(ins.skip.total, 1, "only the settled run counts toward the skip rate");
   assert.ok(!ins.techniques.some((t) => t.technique === "unknown"), "no 'unknown' technique bucket from an open run");
 });
+
+test("token usage from turn events is summed per run, with cache tokens kept apart", () => {
+  const log = [
+    JSON.stringify({ type: "start", runId: "t1", ts: "2026-11-03T10:00:00Z", prompt: "p", scoreBefore: 2, dimensions: dims(3, 1, 0, 0, 0, 5) }),
+    JSON.stringify({ type: "turn", runId: "t1", role: "assistant", usage: { input_tokens: 100, output_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 50 } }),
+    JSON.stringify({ type: "turn", runId: "t1", role: "assistant", usage: { input_tokens: 20, output_tokens: 10 } }),
+    JSON.stringify({ type: "end", runId: "t1", ts: "2026-11-03T10:01:00Z", rounds: 1, skipped: false, technique: "zero-shot", finalPrompt: "x", scoreAfter: 7 }),
+  ].join("\n");
+  const run = parseLog(log).find((r) => r.runId === "t1");
+  assert.deepEqual(run.tokens, { input: 120, output: 50, cacheRead: 900, cacheWrite: 50 });
+});
