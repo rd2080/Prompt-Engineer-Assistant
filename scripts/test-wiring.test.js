@@ -33,3 +33,20 @@ test("developer validators are not shipped inside the installed plugin", () => {
   const shipped = fs.readdirSync(pluginScripts).filter((f) => /^validate-/.test(f));
   assert.deepEqual(shipped, [], `validators leaked into the plugin: ${shipped.join(", ")}`);
 });
+
+test("CONTRIBUTING names only scripts that exist", () => {
+  const text = fs.readFileSync(path.join(root, "CONTRIBUTING.md"), "utf8");
+  const missing = [];
+  for (const m of text.matchAll(/`((?:scripts|dashboard|references)\/[\w./-]+)`/g)) {
+    if (!fs.existsSync(path.join(root, m[1]))) missing.push(m[1]);
+  }
+  assert.deepEqual(missing, []);
+});
+
+test("team briefs ask for a done-list, and the skill says the gate is advisory", () => {
+  const { buildTeamContext } = require("./team-mode");
+  const ctx = buildTeamContext("build a small blog with three agents", 7, "r9").hookSpecificOutput.additionalContext;
+  assert.match(ctx, /## Done list/);
+  const skill = fs.readFileSync(path.join(root, "SKILL.md"), "utf8");
+  assert.match(skill, /The gate is advisory/);
+});

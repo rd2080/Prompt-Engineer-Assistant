@@ -73,11 +73,15 @@ Every `/reprompt` run is saved on your machine in `~/.reprompter/reprompt-log.js
 
 ## Install
 
+You need Claude Code and Node.js (the plugin scripts use only Node built-in modules).
+
+From the folder where you cloned this repository, run:
+
 ```bash
 claude --plugin-dir ./plugin
 ```
 
-or add this repository as a plugin marketplace and install `prompt-engineer-assistant`.
+Then type `/reprompt` followed by your rough prompt. To install it for good, add this repository as a plugin marketplace and install `prompt-engineer-assistant`.
 
 ## Dashboard
 

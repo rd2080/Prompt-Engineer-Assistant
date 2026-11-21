@@ -281,9 +281,9 @@ function filtered() {
 
 function setText(id, text) { $(id).textContent = text; }
 
-function renderTiles() {
-  var fin = allRuns.filter(function (r) { return r.finished; });
-  setText("t-total", String(allRuns.length));
+function renderTiles(runs) {
+  var fin = runs.filter(function (r) { return r.finished; });
+  setText("t-total", String(runs.length));
   setText("t-before", fmt(avg(fin.map(function (r) { return r.scoreBefore; }).filter(isFinite))));
   setText("t-after", fmt(avg(fin.map(function (r) { return r.scoreAfter; }).filter(isFinite))));
   var gains = fin.filter(function (r) { return isFinite(r.scoreBefore) && isFinite(r.scoreAfter); }).map(function (r) { return r.scoreAfter - r.scoreBefore; });
@@ -421,7 +421,7 @@ function openDetail(r) {
 }
 
 function renderAll() {
-  renderTiles();
+  renderTiles(filtered());
   var runs = filtered();
   renderRows(runs);
   renderChart(runs);
