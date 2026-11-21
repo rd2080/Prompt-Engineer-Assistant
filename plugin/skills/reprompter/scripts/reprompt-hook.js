@@ -68,6 +68,24 @@ function referenceLine(request) {
     : null;
 }
 
+// Plain-language names for the weakest dimensions, for the person using the tool.
+const PLAIN_NAMES = {
+  clarity: "saying clearly what you want",
+  specificity: "concrete details (names, numbers, files)",
+  structure: "clear sections or steps",
+  constraints: "limits and things to avoid",
+  verifiability: "how you will know it worked",
+  decomposition: "the steps to get there",
+};
+
+function plainWords(evaluation) {
+  const missing = (evaluation.weakest || []).slice(0, 2).map((d) => PLAIN_NAMES[d]).filter(Boolean);
+  const start = `Starting point: ${evaluation.overall} out of 10.`;
+  return missing.length
+    ? `${start} Still missing: ${missing.join(" and ")}. Say it in those words for the user, not the dimension names.`
+    : `${start} Nothing major is missing yet.`;
+}
+
 // Adds the run-mode question to a mode's context. Leaves other fields untouched.
 function withRunMode(out) {
   const ctx = out && out.hookSpecificOutput && out.hookSpecificOutput.additionalContext;
@@ -110,6 +128,7 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     .map(([name, value]) => `${name} ${value}`)
     .join(", ");
   const summary = `Prompt score (computed by script, not by the model): ${evaluation.overall}/10. ${dims}. Weakest: ${evaluation.weakest.join(", ")}. Target: ${threshold}+.`;
+  const plain = plainWords(evaluation);
   const task = templatesEnabled(env) ? matchTemplate(request) : null;
   const templateLines = task
     ? [
@@ -145,7 +164,8 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     evaluation.good
       ? "The prompt already meets the score gate. Say so, then run the coverage checklist from the protocol before the technique step: ask about anything it still lacks."
       : `The prompt is below the target${evaluation.blockers.length ? ` (${evaluation.blockers.join("; ")})` : ""}. Ask questions in rounds until the script says GOOD ENOUGH (target ${threshold}, no dimension under ${evaluation.minDimension}, specificity at least ${Math.max(evaluation.minDimension, evaluation.minSpecificity)}), then run the coverage checklist. Every round must include the option to skip the rest and proceed with assumptions.`,
-    "Your first words to the user must restate this score. Do not read files, call tools, or start the task before you have shown it.",
+    plain,
+    "Your first words to the user must restate this score in plain words (use the plain line above, not the dimension names). Do not read files, call tools, or start the task before you have shown it.",
     `Original request: ${JSON.stringify(request)}`,
     ...templateLines,
     ...(referenceLine(request) ? [referenceLine(request)] : []),

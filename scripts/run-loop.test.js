@@ -54,7 +54,7 @@ test("CLI exits 2 on input it cannot read, with a reason", () => {
 
 test("parseRequest fills defaults for optional fields", () => {
   const req = parseRequest(JSON.stringify({ mode: "step" }));
-  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "", statePath: undefined });
+  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "", statePath: undefined, runId: undefined });
 });
 
 test("loopStep refuses an empty done-list only in autonomous mode", () => {
@@ -158,4 +158,31 @@ test("the skill runs the example validator on search results before showing them
   const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
   assert.match(skill, /scripts\/example-search\.js/);
   assert.match(skill, /If it exits 1/);
+});
+
+test("the chosen run mode is written to the run log when a runId is given", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-runmode-"));
+  const logFile = path.join(dir, "log.jsonl");
+  const r = spawnSync(process.execPath, [CLI], {
+    input: JSON.stringify({ mode: "gated", doneList: ["x"], results: {}, action: "write code", runId: "run-42" }),
+    encoding: "utf8",
+    env: { ...process.env, REPROMPT_LOG_PATH: logFile, REPROMPT_LOG: "1" },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const events = fs.readFileSync(logFile, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const modeEvent = events.find((e) => e.type === "run-mode");
+  assert.ok(modeEvent, "a run-mode event must be written");
+  assert.equal(modeEvent.runId, "run-42");
+  assert.equal(modeEvent.mode, "gated");
+});
+
+test("without a runId nothing is written to the log", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-nomode-"));
+  const logFile = path.join(dir, "log.jsonl");
+  spawnSync(process.execPath, [CLI], {
+    input: JSON.stringify({ mode: "step", doneList: [], results: {}, action: "x" }),
+    encoding: "utf8",
+    env: { ...process.env, REPROMPT_LOG_PATH: logFile, REPROMPT_LOG: "1" },
+  });
+  assert.equal(fs.existsSync(logFile), false);
 });

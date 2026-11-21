@@ -13,6 +13,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { RUN_MODES, decideAction, gatedHits, loopStep } = require("./run-mode");
+const { appendEvent } = require("./reprompt-log");
 
 function parseRequest(raw) {
   let req;
@@ -32,11 +33,14 @@ function parseRequest(raw) {
   if (!results || typeof results !== "object" || Array.isArray(results)) {
     return { error: "results must be an object of done-item to true or false" };
   }
+  if (req.runId !== undefined && (typeof req.runId !== "string" || !req.runId.trim())) {
+    return { error: "runId must be a non-empty string" };
+  }
   if (req.statePath !== undefined && (typeof req.statePath !== "string" || !req.statePath.trim())) {
     return { error: "statePath must be a non-empty file path" };
   }
   const action = req.action === undefined ? "" : String(req.action);
-  return { mode: req.mode, doneList, results, action, statePath: req.statePath };
+  return { mode: req.mode, doneList, results, action, statePath: req.statePath, runId: req.runId };
 }
 
 // Results saved by earlier calls. A missing or unreadable file means no earlier results.
@@ -91,6 +95,14 @@ function main() {
     req.results = { ...loadState(req.statePath), ...req.results };
   }
   const out = decide(req);
+  // Record the chosen mode in the run log, so it does not depend on the model remembering to.
+  if (req.runId) {
+    try {
+      appendEvent({ type: "run-mode", runId: req.runId, mode: req.mode });
+    } catch {
+      /* logging never blocks a run */
+    }
+  }
   if (req.statePath) {
     try {
       saveState(req.statePath, req.results);

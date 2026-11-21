@@ -35,3 +35,11 @@ test("an unreadable hook input shows a visible error message, not silence", () =
   assert.equal(r.status, 0, "the hook must still exit 0 so the prompt is not blocked");
   assert.match(r.out.systemMessage, /could not start/);
 });
+
+test("the first screen gives a plain starting point and plain missing parts, not only dimension names", () => {
+  const { buildOutput } = require("./reprompt-hook");
+  const ctx = buildOutput("/reprompt write a welcome email for my bakery", {}, "r-plain").hookSpecificOutput.additionalContext;
+  assert.match(ctx, /Starting point: \d+(\.\d+)? out of 10\./);
+  assert.match(ctx, /Still missing: /);
+  assert.match(ctx, /how you will know it worked|limits and things to avoid|the steps to get there|concrete details|clear sections|saying clearly/);
+});

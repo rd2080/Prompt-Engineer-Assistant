@@ -1,0 +1,9 @@
+#!/bin/sh
+# Keeps the generated plugin folder in step with scripts/, SKILL.md and references/.
+# Turn it on once per clone: git config core.hooksPath .githooks
+set -e
+npm run -s package:plugin >/dev/null 2>&1 || { echo "pre-commit: npm run package:plugin failed; commit stopped." >&2; exit 1; }
+if ! git diff --quiet -- plugin .claude-plugin || [ -n "$(git ls-files --others --exclude-standard -- plugin .claude-plugin)" ]; then
+  git add plugin .claude-plugin
+  echo "pre-commit: the plugin folder was out of date; regenerated and staged it."
+fi

@@ -43,3 +43,13 @@ Add it to `RUN_MODES` in `scripts/run-mode.js`, then update the run-mode section
 - `npm run measure:scorer` prints how well the scorer separates labelled good prompts from weak ones. It is free and runs offline.
 - `npm run live:check -- <model-id>` runs two scripted conversations through a real model with the plugin loaded. It costs model tokens, so it is not part of `npm run check`.
 - `npm run live:summarize -- <results-root>` combines the summaries from live shards.
+
+## Pre-commit hook
+
+The plugin folder is generated. To keep it in step automatically, turn on the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+On each commit it regenerates `plugin/` and stages it, so a stale copy cannot be committed.

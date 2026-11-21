@@ -57,3 +57,10 @@ test("the README documents the headless run and it names a real plugin folder", 
   assert.match(readme, /--plugin-dir \.\/plugin/);
   assert.ok(fs.existsSync(path.join(root, "plugin")));
 });
+
+test("the pre-commit hook exists, is executable, and regenerates the plugin", () => {
+  const hook = path.join(root, ".githooks", "pre-commit");
+  assert.ok(fs.existsSync(hook), "missing .githooks/pre-commit");
+  assert.ok(fs.statSync(hook).mode & 0o111, "pre-commit must be executable");
+  assert.match(fs.readFileSync(hook, "utf8"), /npm run -s package:plugin/);
+});
