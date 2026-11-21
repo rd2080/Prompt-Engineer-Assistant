@@ -4,7 +4,7 @@
 // The runtime check for a chosen run mode. The model calls this before each
 // action it is about to take, and follows the answer:
 //   stdin: {"mode": "autonomous|gated|step", "doneList": ["..."], "results": {"...": true}, "action": "..."}
-//   stdout: {"decision": "run|ask", "status": "run|continue|done|ask|blocked", "reason": "...", "gated": [...]}
+//   stdout: {"decision": "run|ask|hold|stop", "status": "continue|done|ask|blocked", "reason": "...", "gated": [...]}
 // Exit 0 for any valid request, 2 for a request it cannot read.
 
 const { RUN_MODES, decideAction, gatedHits, loopStep } = require("./run-mode");
@@ -31,10 +31,18 @@ function parseRequest(raw) {
   return { mode: req.mode, doneList, results, action };
 }
 
+// decision: "run" (go ahead), "ask" (stop and ask the user), "hold" (fix the
+// request first) or "stop" (every done-list item passes; report and finish).
+function decideFromStatus(mode, action, status) {
+  if (status === "blocked") return "hold";
+  if (status === "done") return "stop";
+  return decideAction(mode, action);
+}
+
 function decide(req) {
   const step = loopStep(req.mode, req.doneList, req.results, req.action);
   return {
-    decision: decideAction(req.mode, req.action),
+    decision: decideFromStatus(req.mode, req.action, step.status),
     status: step.status,
     reason: step.reason || "",
     gated: gatedHits(req.action),

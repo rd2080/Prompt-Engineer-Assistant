@@ -5,7 +5,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const { parseRequest, decide } = require("./run-loop");
-const { GATED_ACTIONS, loopStep } = require("./run-mode");
+const { GATED_ACTIONS, loopStep, gatedHits } = require("./run-mode");
 const { buildOutput } = require("./reprompt-hook");
 
 const CLI = path.join(__dirname, "run-loop.js");
@@ -96,4 +96,24 @@ test("the skill says what to do when web search is denied for example sources", 
 test("typing /reprompt with no text shows a visible hint, not only model context", () => {
   const out = buildOutput("/reprompt", {}, "run-empty");
   assert.match(out.systemMessage, /Type your rough prompt after \/reprompt/);
+});
+
+test("gated and step runs stop with done once every item passes (no endless loop)", () => {
+  assert.equal(loopStep("gated", ["x"], { x: true }, "write code").status, "done");
+  assert.equal(loopStep("step", ["x"], { x: true }, "write code").status, "done");
+  assert.equal(decide({ mode: "gated", doneList: ["x"], results: { x: true }, action: "write code" }).decision, "stop");
+});
+
+test("a blocked request is held, never reported as run", () => {
+  const out = decide({ mode: "autonomous", doneList: [], results: {}, action: "anything" });
+  assert.equal(out.status, "blocked");
+  assert.equal(out.decision, "hold");
+  assert.notEqual(out.decision, "run");
+});
+
+test("the gate catches rm with any flag order and does not flag the word charge alone", () => {
+  assert.deepEqual(gatedHits("rm -fr dist"), ["delete"]);
+  assert.deepEqual(gatedHits("rm -Rf build"), ["delete"]);
+  assert.deepEqual(gatedHits("charge the battery"), []);
+  assert.deepEqual(gatedHits("charge my card for the order"), ["spend"]);
 });
