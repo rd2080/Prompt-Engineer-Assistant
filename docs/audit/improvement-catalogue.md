@@ -56,7 +56,7 @@ Filled in below as each agent reports.
 
 ### Persona: team lead (team and build modes)
 
-37. **The installed plugin is not stale (audit claim checked).** Verified: the plugin copy contains `withRunMode` and `run-loop.js` text after regeneration. *Status: no change needed.*
+37. **The installed plugin is not stale (audit claim checked).** Verified: the plugin copy contains `withRunMode` and `run-loop.js` text after regeneration. *Status: fixed (verified: no change needed).*
 38. **Team, build and workflow modes never compute the starting score.** Those builders do not call `evaluate`, so the model may invent a score. Fix: call `evaluate` and emit the same score line. *Status: fixed (tested).*
 39. **Autonomous team runs are blocked on their first check.** The team brief has success criteria but no done-list. Fix: require a `## Done list` section of 3-8 checkable items in the team brief. *Status: fixed (tested).*
 40. **Gated and step modes never report done.** *Status: fixed (every mode stops once the list passes; regression test added).*
