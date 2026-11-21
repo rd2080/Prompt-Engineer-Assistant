@@ -28,6 +28,8 @@ const { parseGoal, buildGoalContext } = require("./goal-mode");
 const { parseWorkflow, buildWorkflowContext } = require("./workflow-mode");
 const { parseTeam, parseBuild, buildTeamContext, buildBuildContext } = require("./team-mode");
 const { loadFacts, formatForContext, memoryPath } = require("./project-memory");
+const { runModeContextLine } = require("./run-mode");
+const { exampleContextLine } = require("./example-search");
 
 // The command as typed (/reprompt) or as the slash menu lists it (/reprompter:reprompter).
 const COMMAND = /^\s*\/(?:(?:reprompter|prompt-engineer-assistant):(?:reprompter|reprompt)|reprompt)(?:\s+([\s\S]*))?$/;
@@ -138,6 +140,8 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     `Original request: ${JSON.stringify(request)}`,
     ...templateLines,
     ...(referenceLine(request) ? [referenceLine(request)] : []),
+    runModeContextLine(),
+    ...(exampleContextLine(request) ? [exampleContextLine(request)] : []),
     ...(runId ? [`Run id for the log: ${runId}`] : []),
     ...memoryLines,
   ].join("\n");

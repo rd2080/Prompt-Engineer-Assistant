@@ -82,6 +82,7 @@ RPT_EOF
    - **Few-shot** (3 to 5 examples): classification, extraction, tagging, scoring or style tasks, where label boundaries are fuzzy or mixed cases exist. Cover every label and at least one edge case.
    - **Reference material, a fourth trigger for one-shot or few-shot:** the user points to existing solutions, a template, a sample or a reference and wants it followed, copied or imitated (for example "based on solutions already in the marketplace, start with them and copy them"). Do not pick zero-shot for such a prompt. Pick one-shot for one reference and few-shot for several, and use the reference material as the examples (see step 7). Check this trigger before you settle on zero-shot, even for a build or coding task.
    - **Weigh every technique, then choose.** For each of the three, and for the reference-material trigger, decide whether it matches and why. You record this in the log (step 9), so be honest about close calls.
+6b. **Search for real examples (one-shot or few-shot only).** If the technique is one-shot or few-shot and the user has no examples of their own, web-search for 2-3 real companies or products that already solve this problem. Each suggestion needs a company, a source link (http or https only), a source type (screenshots, html-page, reviews, public-code, docs, pdf or video) and a fit score from 0 to 10 against the user's problem statement. Show them as a short list, best fit first, and never show a suggestion without its link. Then ask which source type to use as the examples, and treat the chosen ones as drafts for step 7. Skip this step for zero-shot. The hook's "Example search" line says when it applies.
 7. **Examples need the user's say-so.** For one-shot and few-shot, first ask whether the user has real examples. If they do, use them. If they do not, draft the examples, show them to the user as a short numbered list (outside the final prompt), and ask with `AskUserQuestion`: "Approve these examples?" with the choices "Approve", "Change some (tell me what)", "Redraw all of them" and "Leave examples out". The user can type feedback with the "Other" choice. Revise and ask again until the user approves or drops them. Never put drafted examples in the final prompt without this approval, unless the user skipped questions.
 8. **Deliver, then score the delivered text.** Use the layout below, and score the prompt text before you send it.
 9. **Log the run, then reply.** Just before you send the final reply, run this one command as a silent step, with no commentary. It records how you chose the technique, the "Before you use this" notes and the final prompt in one go. Use plain `key: value` lines, never JSON, and keep it to this single command: braces with quotes, or several commands chained together, make the shell call get blocked. Your final reply must follow right after it and must contain the whole deliverable (summary line, the prompt in its code block, and "Before you use this"), with the prompt byte-for-byte what you logged. Do not add any message after the reply, with one exception: right after it you call the `AskUserQuestion` tool for the "What next?" handoff (see "The handoff" below). Use the run id from the hook context ("Run id for the log"); skip the log step if there is none. `--rounds` is how many question rounds you asked, `--skipped` is `yes` or `no`, `--examples` is `provided`, `approved`, `unreviewed`, `left-out` or `none`. Write one `considered:` line for each of zero-shot, one-shot, few-shot and reference-material, as `<technique> | <yes|no> | <why>`, one `coverage:` line for each of the six checklist items, and one line per assumption and per still-weak note. The script scores the text itself and records the final score. If the user keeps talking after you deliver and you change the prompt, the conversation is captured automatically, so you do not need to log again.
@@ -126,7 +127,7 @@ RPT_EOF
 
 After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices:
 
-- "Run it now": carry out the delivered prompt in this session as the next step.
+- "Run it now": first ask the run-mode question (below), then carry out the delivered prompt in the chosen mode.
 - "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
 - "Adjust it": ask what to change, then rescore with the script and log the change as before.
 - "Done": ask for the verdict (see "The verdict" below), then say nothing more.
@@ -136,6 +137,16 @@ node "${CLAUDE_SKILL_DIR}/scripts/reprompt-copy.js" <<'RPT_EOF'
 <the final prompt, exactly as delivered>
 RPT_EOF
 ```
+
+### The run mode (after "Run it now")
+
+Ask once with `AskUserQuestion`: "How should I run this?" and the choices:
+
+- "Autonomous loop": keep building until every item on the prompt's done-list passes, then stop and report. Do not ask questions while it runs.
+- "Ask before critical actions": run without asking, but stop and ask before any gated action: production deploys or prod data; push or merge to main; delete files or data; install packages or call paid APIs. The user may add more.
+- "Step by step": the current behaviour, one step at a time with the user driving.
+
+Work on a branch, never push to main, and log the chosen mode with the run id. Only the user's pick starts the build; never guess a mode.
 
 ### The verdict
 

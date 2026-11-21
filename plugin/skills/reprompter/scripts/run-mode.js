@@ -1,0 +1,54 @@
+"use strict";
+
+// Run modes offered after /reprompt delivers a finished prompt.
+//   autonomous - keep building until the prompt's done-list passes
+//   gated      - run without asking, but stop and ask before a gated action
+//   step       - the current behaviour: one step at a time, the user drives
+const RUN_MODES = [
+  { id: "autonomous", label: "Autonomous loop", detail: "Keep building until every done-list item passes, then stop and report." },
+  { id: "gated", label: "Ask before critical actions", detail: "Run without asking, but stop and ask before any gated action." },
+  { id: "step", label: "Step by step", detail: "Current behaviour: one step at a time, you drive each step." },
+];
+
+// Actions that always stop and ask in gated mode. The user may add more.
+const GATED_ACTIONS = [
+  { id: "prod", label: "Production deploys or prod data", pattern: /\b(prod(uction)?|live (site|db|database)|deploy(ing)? to prod)\b/i },
+  { id: "main", label: "Push or merge to main", pattern: /\b(push|merge|commit)\w*\b[^\n]*\b(to|into|on)\s+(the\s+)?(main|master)\b|\bgit\s+push\b[^\n]*\b(main|master)\b/i },
+  { id: "delete", label: "Delete files or data", pattern: /\b(rm\s+-r|rm\s+-rf|delete|drop\s+(table|database)|truncate|purge|wipe)\b/i },
+  { id: "spend", label: "Install packages or call paid APIs", pattern: /\b(npm|pnpm|yarn|pip|brew|gem|cargo)\s+(install|add)\b|\b(paid api|billing|charge|stripe|openai api key)\b/i },
+];
+
+function parseRunMode(text) {
+  const t = String(text || "").trim().toLowerCase();
+  const hit = RUN_MODES.find((m) => t === m.id || t === m.label.toLowerCase());
+  return hit ? hit.id : null;
+}
+
+// Returns the gated-action ids an action description touches (empty when none).
+function gatedHits(action) {
+  const text = String(action || "");
+  return GATED_ACTIONS.filter((g) => g.pattern.test(text)).map((g) => g.id);
+}
+
+// What the loop does with one action in a given mode.
+// Returns "run" or "ask". Only "gated" stops for a gated action.
+function decideAction(mode, action) {
+  if (mode === "gated" && gatedHits(action).length) return "ask";
+  return "run";
+}
+
+// The loop stops when every done-list item passes, or when a gated action
+// comes up in gated mode. Pure check, used by the skill text and tests.
+function loopStep(mode, doneList, results, action) {
+  if (decideAction(mode, action) === "ask") return { status: "ask", reason: gatedHits(action).join(", ") };
+  const pending = doneList.filter((item) => results[item] !== true);
+  if (mode === "autonomous" && pending.length === 0) return { status: "done", reason: "all done-list items pass" };
+  return { status: "continue", reason: pending.length ? `${pending.length} item(s) pending` : "" };
+}
+
+function runModeContextLine() {
+  const modes = RUN_MODES.map((m, i) => `(${String.fromCharCode(97 + i)}) ${m.label}`).join(", ");
+  return `Run mode (after the final prompt is delivered, ask once with AskUserQuestion, before any build starts): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}.`;
+}
+
+module.exports = { RUN_MODES, GATED_ACTIONS, parseRunMode, gatedHits, decideAction, loopStep, runModeContextLine };
