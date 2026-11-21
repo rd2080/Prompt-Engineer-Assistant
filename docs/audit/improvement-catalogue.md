@@ -77,7 +77,7 @@ Filled in below as each agent reports.
 52. **Inconsistent script naming.** Fix: one suffix per role, or a header in each file. *Status: designed.*
 53. **No contributor docs for the scripts.** `CONTRIBUTING.md` is 154 bytes. Fix: add a script map and the regeneration step. *Status: fixed (tested).*
 54. **Adding a run mode means editing several places.** Labels are duplicated in SKILL.md, README and code. Fix: generate the docs from `RUN_MODES` and add a drift test. *Status: designed.*
-55. **Root `tests/` helpers are orphaned.** Fix: wire them as `live:*` scripts with a README note, or delete them. *Status: designed.*
+55. **Root `tests/` helpers are orphaned.** Fix: wire them as `live:*` scripts with a README note, or delete them. *Status: fixed (wired as live:check, live:summarize and measure:scorer).*
 56. **`check:legacy` is a second, drifting pipeline.** Fix: fold it into `check` or delete it. *Status: designed.*
 
 ### Persona: QA (test quality)
@@ -106,3 +106,7 @@ Filled in below as each agent reports.
 75. **Keyword rule misses compound names and multi-word values.** Fix: the broader keyword pattern from the audit. *Status: fixed (tested).*
 76. **Secrets in a tool call's input are stored in full.** Fix: when a call is flagged sensitive, store only the file path. *Status: fixed (tested).*
 77. **Sensitive-file detection misses common secret files.** Fix: extend the pattern and test only file path and command. *Status: fixed (tested).*
+
+### Found while measuring (new)
+
+78. **The gate target sits above the average good prompt.** `npm run measure:scorer` shows the scorer separates labelled good and weak prompts (pairwise accuracy 0.997), but the mean score of the labelled good prompts is 4.7 against a gate of 7. The gate is set on purpose (it was calibrated on delivered prompts), so this is a decision for the team: either accept that most good prompts need questions, or recalibrate the threshold on fresh labels. *Status: open (decision for you).*

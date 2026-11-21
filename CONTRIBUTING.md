@@ -37,3 +37,9 @@ Open an issue with your rough prompt, the output `/reprompt` produced and what y
 ## Adding a run mode
 
 Add it to `RUN_MODES` in `scripts/run-mode.js`, then update the run-mode section of `SKILL.md`. The run-mode tests check that the skill and the code agree on the gated actions.
+
+## Measuring quality
+
+- `npm run measure:scorer` prints how well the scorer separates labelled good prompts from weak ones. It is free and runs offline.
+- `npm run live:check -- <model-id>` runs two scripted conversations through a real model with the plugin loaded. It costs model tokens, so it is not part of `npm run check`.
+- `npm run live:summarize -- <results-root>` combines the summaries from live shards.

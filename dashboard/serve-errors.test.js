@@ -63,3 +63,11 @@ test("importing the server does not start listening", () => {
   const { server } = require("./serve");
   assert.equal(server.listening, false);
 });
+
+test("keyboard users can reach the file picker, and table focus survives a refresh", () => {
+  const html = fs.readFileSync(path.join(__dirname, "reprompt-dashboard.html"), "utf8");
+  assert.doesNotMatch(html, /\.filebtn input \{ display: none; \}/, "the file input must not be display:none");
+  assert.match(html, /\.filebtn input \{ position: absolute;/);
+  assert.match(html, /renderRowsInner\(runs\)/);
+  assert.match(html, /rows\[i\]\.focus\(\)/);
+});
