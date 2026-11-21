@@ -2,19 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { RUN_MODES, parseRunMode, gatedHits, decideAction, loopStep, runModeContextLine } = require("./run-mode");
+const { RUN_MODES, gatedHits, decideAction, loopStep, runModeContextLine } = require("./run-mode");
 
 test("three run modes, in the agreed order", () => {
   assert.deepEqual(RUN_MODES.map((m) => m.id), ["autonomous", "gated", "step"]);
-});
-
-test("parseRunMode accepts ids and labels, rejects others", () => {
-  assert.equal(parseRunMode("autonomous"), "autonomous");
-  assert.equal(parseRunMode(" Step by step "), "step");
-  assert.equal(parseRunMode("Ask before critical actions"), "gated");
-  assert.equal(parseRunMode("gated"), "gated");
-  assert.equal(parseRunMode("yolo"), null);
-  assert.equal(parseRunMode(""), null);
 });
 
 test("gated actions are detected for each agreed category", () => {

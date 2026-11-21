@@ -5,9 +5,9 @@
 //   gated      - run without asking, but stop and ask before a gated action
 //   step       - the current behaviour: one step at a time, the user drives
 const RUN_MODES = [
-  { id: "autonomous", label: "Autonomous loop", detail: "Keep building until every done-list item passes, then stop and report." },
-  { id: "gated", label: "Ask before critical actions", detail: "Run without asking, but stop and ask before any gated action." },
-  { id: "step", label: "Step by step", detail: "Current behaviour: one step at a time, you drive each step." },
+  { id: "autonomous", label: "Autonomous loop" },
+  { id: "gated", label: "Ask before critical actions" },
+  { id: "step", label: "Step by step" },
 ];
 
 // Actions that always stop and ask in gated mode. The user may add more.
@@ -17,12 +17,6 @@ const GATED_ACTIONS = [
   { id: "delete", label: "Delete files or data", pattern: /\b(rm\s+-\w*[rR]\w*|delete|drop\s+(table|database)|truncate|purge|wipe)\b/i },
   { id: "spend", label: "Install packages or call paid APIs", pattern: /\b(npm|pnpm|yarn|pip|brew|gem|cargo)\s+(install|add|i)\b|\b(paid api|billing|stripe|openai api key)\b|\bcharge (my|the|a|their) (card|customer)\b/i },
 ];
-
-function parseRunMode(text) {
-  const t = String(text || "").trim().toLowerCase();
-  const hit = RUN_MODES.find((m) => t === m.id || t === m.label.toLowerCase());
-  return hit ? hit.id : null;
-}
 
 // Returns the gated-action ids an action description touches (empty when none).
 function gatedHits(action) {
@@ -56,4 +50,4 @@ function runModeContextLine() {
   return `Run mode (only after the user picks Run it now: ask once with AskUserQuestion, before any build starts): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}.`;
 }
 
-module.exports = { RUN_MODES, GATED_ACTIONS, parseRunMode, gatedHits, decideAction, loopStep, runModeContextLine };
+module.exports = { RUN_MODES, GATED_ACTIONS, gatedHits, decideAction, loopStep, runModeContextLine };

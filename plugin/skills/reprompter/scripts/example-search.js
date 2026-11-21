@@ -5,17 +5,12 @@
 // the problem. Each suggestion must carry a link and a fit score, so the
 // validator below rejects anything that has no source.
 
-const EXAMPLE_TECHNIQUES = ["one-shot", "few-shot"];
 const MIN_ENTRIES = 2;
 const MAX_ENTRIES = 3;
 const SOURCE_TYPES = ["screenshots", "html-page", "reviews", "public-code", "docs", "pdf", "video"];
 
 // Problem wording that usually needs labelled examples.
 const FEW_SHOT_SIGNAL = /\b(classif\w*|categori[sz]\w*|label\w*|tag(ging)?|extract\w*|sentiment|few[- ]shot|one[- ]shot|example output|sample output|scor(e|ing) (each|every)|triage|route|detect\w*)\b/i;
-
-function needsExamples(technique) {
-  return EXAMPLE_TECHNIQUES.includes(String(technique || "").toLowerCase());
-}
 
 function looksLikeFewShot(request) {
   return FEW_SHOT_SIGNAL.test(String(request || ""));
@@ -84,4 +79,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { EXAMPLE_TECHNIQUES, SOURCE_TYPES, needsExamples, looksLikeFewShot, validateExampleResult, rankExamples, exampleContextLine };
+module.exports = { SOURCE_TYPES, looksLikeFewShot, validateExampleResult, rankExamples, exampleContextLine };

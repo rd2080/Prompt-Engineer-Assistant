@@ -43,16 +43,28 @@ const server = http.createServer((req, res) => {
     let text = "";
     try {
       text = fs.readFileSync(logPath(), "utf8");
-    } catch {
-      text = ""; // no log yet: the page shows its empty state
+    } catch (err) {
+      // Only a missing log is "no runs yet". Any other error (permissions, a bad path) is shown, not hidden.
+      if (!err || err.code !== "ENOENT") {
+        return send(res, 500, "text/plain; charset=utf-8", `Could not read the log (${err && err.code ? err.code : "error"}). Check its permissions.\n`);
+      }
+      text = "";
     }
     return send(res, 200, "text/plain; charset=utf-8", text);
   }
   return send(res, 404, "text/plain; charset=utf-8", "Not found\n");
 });
 
-server.listen(PORT, HOST, () => {
-  process.stdout.write(`Reprompt dashboard: http://${HOST}:${PORT}\nReading ${logPath()}\nCtrl+C to stop.\n`);
-});
+// Only listen when run directly, so tests can import this file without starting a server.
+if (require.main === module) {
+  server.on("error", (err) => {
+    const why = err.code === "EADDRINUSE" ? `port ${PORT} is already in use; set PORT to another number` : err.message;
+    process.stderr.write(`Reprompt dashboard could not start: ${why}\n`);
+    process.exit(1);
+  });
+  server.listen(PORT, HOST, () => {
+    process.stdout.write(`Reprompt dashboard: http://${HOST}:${PORT}\nReading ${logPath()}\nCtrl+C to stop.\n`);
+  });
+}
 
-module.exports = { allowedHost };
+module.exports = { allowedHost, server };

@@ -101,6 +101,10 @@ function isPluginScriptFile(sourceRelativePath, entry) {
   if (/^check-.*\.sh$/.test(fileName)) {
     return false;
   }
+  // Developer validators run in the repo's checks, not in a user's installed plugin.
+  if (/^validate-.*\.(?:js|sh)$/.test(fileName)) {
+    return false;
+  }
   if (/^run-.*-benchmark\.js$/.test(fileName)) {
     return false;
   }
@@ -172,7 +176,5 @@ if (require.main === module) {
 }
 
 module.exports = {
-  ensureInsideRepo,
-  ensureInsidePlugin,
   isPluginScriptFile,
 };

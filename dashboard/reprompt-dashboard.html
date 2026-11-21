@@ -63,6 +63,7 @@
   .note { color: var(--muted); font-size: 13px; margin-top: 10px; }
   .err { color: var(--warn); }
   .ins-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .ins-grid[hidden] { display: none; } /* the author rule above would otherwise override hidden */
   .card h3 { font-size: 14px; margin: 0 0 4px; }
   .barrow { display: grid; grid-template-columns: 110px 1fr 120px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
   .barrow .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

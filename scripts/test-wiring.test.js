@@ -26,3 +26,10 @@ test("every npm test script points at a file that exists", () => {
   }
   assert.deepEqual(missing, []);
 });
+
+test("developer validators are not shipped inside the installed plugin", () => {
+  const pluginScripts = path.join(root, "plugin", "skills", "reprompter", "scripts");
+  if (!fs.existsSync(pluginScripts)) return;
+  const shipped = fs.readdirSync(pluginScripts).filter((f) => /^validate-/.test(f));
+  assert.deepEqual(shipped, [], `validators leaked into the plugin: ${shipped.join(", ")}`);
+});

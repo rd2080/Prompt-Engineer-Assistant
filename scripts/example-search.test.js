@@ -1,16 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { needsExamples, looksLikeFewShot, validateExampleResult, rankExamples, exampleContextLine } = require("./example-search");
+const { looksLikeFewShot, validateExampleResult, rankExamples, exampleContextLine } = require("./example-search");
 
 const good = (over = {}) => ({ company: "Acme", link: "https://acme.example/app", type: "screenshots", fit: 8, ...over });
-
-test("examples are searched only for one-shot and few-shot", () => {
-  assert.equal(needsExamples("few-shot"), true);
-  assert.equal(needsExamples("one-shot"), true);
-  assert.equal(needsExamples("zero-shot"), false);
-  assert.equal(needsExamples(undefined), false);
-});
 
 test("few-shot signal words trigger the search line", () => {
   assert.equal(looksLikeFewShot("classify each food entry as healthy or not"), true);
