@@ -15,7 +15,7 @@ const GATED_ACTIONS = [
   { id: "prod", label: "Production deploys or prod data", pattern: /\b(prod(uction)?|live (site|db|database)|deploy(ing)? to prod)\b/i },
   { id: "main", label: "Push or merge to main", pattern: /\b(push|merge|commit)\w*\b[^\n]*\b(to|into|on)\s+(the\s+)?(main|master)\b|\bgit\s+push\b[^\n]*\b(main|master)\b/i },
   { id: "delete", label: "Delete files or data", pattern: /\b(rm\s+-r|rm\s+-rf|delete|drop\s+(table|database)|truncate|purge|wipe)\b/i },
-  { id: "spend", label: "Install packages or call paid APIs", pattern: /\b(npm|pnpm|yarn|pip|brew|gem|cargo)\s+(install|add)\b|\b(paid api|billing|charge|stripe|openai api key)\b/i },
+  { id: "spend", label: "Install packages or call paid APIs", pattern: /\b(npm|pnpm|yarn|pip|brew|gem|cargo)\s+(install|add|i)\b|\b(paid api|billing|charge|stripe|openai api key)\b/i },
 ];
 
 function parseRunMode(text) {

@@ -58,4 +58,30 @@ function exampleContextLine(request) {
   return `Example search (only if the chosen technique is one-shot or few-shot, protocol step 6b): web-search for ${MIN_ENTRIES}-${MAX_ENTRIES} real companies or products that already solve this problem. Each needs a company, a source link, a source type (${SOURCE_TYPES.join(", ")}) and a fit score 0-10. Then ask which source type to use as examples.`;
 }
 
+// CLI: the skill pipes the web-search results (a JSON list) in on stdin.
+// Exit 0 with the best-fit list printed, or exit 1 with each problem listed.
+function main() {
+  let raw = "";
+  try {
+    raw = require("node:fs").readFileSync(0, "utf8");
+  } catch {
+    raw = "";
+  }
+  let entries;
+  try {
+    entries = JSON.parse(raw);
+  } catch {
+    process.stderr.write("example-search: input is not valid JSON\n");
+    process.exit(1);
+  }
+  const errors = validateExampleResult(entries);
+  if (errors.length) {
+    process.stderr.write(errors.map((e) => `- ${e}`).join("\n") + "\n");
+    process.exit(1);
+  }
+  process.stdout.write(JSON.stringify(rankExamples(entries), null, 2) + "\n");
+}
+
+if (require.main === module) main();
+
 module.exports = { EXAMPLE_TECHNIQUES, SOURCE_TYPES, needsExamples, looksLikeFewShot, validateExampleResult, rankExamples, exampleContextLine };

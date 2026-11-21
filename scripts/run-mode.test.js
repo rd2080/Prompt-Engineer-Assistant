@@ -1,6 +1,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const { RUN_MODES, parseRunMode, gatedHits, decideAction, loopStep, runModeContextLine } = require("./run-mode");
 
 test("three run modes, in the agreed order", () => {
@@ -80,4 +81,51 @@ test("SKILL.md protocol carries the run-mode question and the example search ste
   assert.match(skill, /"Step by step"/);
   assert.match(skill, /6b\. \*\*Search for real examples/);
   assert.match(skill, /never show a suggestion without its link/);
+});
+
+test("gate table: gated phrasings are caught and ordinary ones are not", () => {
+  const gated = [
+    ["ship the new build to production", "prod"],
+    ["deploy to prod tonight", "prod"],
+    ["update the live db schema", "prod"],
+    ["git push origin main", "main"],
+    ["push the branch to main", "main"],
+    ["merge feature into master", "main"],
+    ["rm -rf dist", "delete"],
+    ["drop table users", "delete"],
+    ["npm i express", "spend"],
+    ["pip install requests", "spend"],
+  ];
+  for (const [text, id] of gated) assert.ok(gatedHits(text).includes(id), `expected ${id} for: ${text}`);
+  const ordinary = [
+    "product page copy update",
+    "write the parser and run the tests",
+    "push the feature branch to origin/feature-x",
+    "add a button to the login page",
+    "summarize the meeting notes",
+  ];
+  for (const text of ordinary) assert.deepEqual(gatedHits(text), [], `unexpected gate for: ${text}`);
+});
+
+test("hook runs as a child process from a JSON payload, as Claude Code calls it", () => {
+  const { spawnSync } = require("node:child_process");
+  const hook = path.join(__dirname, "reprompt-hook.js");
+  const run = (prompt) => {
+    const r = spawnSync(process.execPath, [hook], { input: JSON.stringify({ prompt, session_id: "t", cwd: __dirname }), encoding: "utf8", env: { ...process.env, REPROMPT_MEMORY: "0", REPROMPT_LOG: path.join(require("node:os").tmpdir(), `rp-${Date.now()}.log`) } });
+    assert.equal(r.status, 0);
+    return JSON.parse(r.stdout.trim()).hookSpecificOutput.additionalContext;
+  };
+  const plain = run("/reprompt build a portfolio website");
+  assert.match(plain, /RE-PROMPT PROTOCOL START/);
+  assert.match(plain, /Run mode \(after the final prompt/);
+  assert.doesNotMatch(plain, /Example search/);
+  const few = run("/reprompt classify each food log entry as healthy or not");
+  assert.match(few, /Example search/);
+});
+
+test("hook is silent for a non-reprompt prompt", () => {
+  const { spawnSync } = require("node:child_process");
+  const r = spawnSync(process.execPath, [path.join(__dirname, "reprompt-hook.js")], { input: JSON.stringify({ prompt: "hello" }), encoding: "utf8" });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout.trim(), "");
 });

@@ -57,3 +57,28 @@ test("ranking puts the best fit first and does not mutate input", () => {
   assert.deepEqual(ranked.map((e) => e.company), ["B", "C", "A"]);
   assert.equal(input[0].company, "A");
 });
+
+test("CLI prints the ranked list for valid JSON on stdin", () => {
+  const { spawnSync } = require("node:child_process");
+  const path = require("node:path");
+  const input = JSON.stringify([good({ company: "A", fit: 4 }), good({ company: "B", fit: 9 })]);
+  const r = spawnSync(process.execPath, [path.join(__dirname, "example-search.js")], { input, encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(JSON.parse(r.stdout).map((e) => e.company), ["B", "A"]);
+});
+
+test("CLI exits 1 and names the problem for a suggestion with no link", () => {
+  const { spawnSync } = require("node:child_process");
+  const path = require("node:path");
+  const input = JSON.stringify([good({ link: "" }), good()]);
+  const r = spawnSync(process.execPath, [path.join(__dirname, "example-search.js")], { input, encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /source link/);
+});
+
+test("CLI exits 1 on input that is not JSON", () => {
+  const { spawnSync } = require("node:child_process");
+  const path = require("node:path");
+  const r = spawnSync(process.execPath, [path.join(__dirname, "example-search.js")], { input: "not json", encoding: "utf8" });
+  assert.equal(r.status, 1);
+});
