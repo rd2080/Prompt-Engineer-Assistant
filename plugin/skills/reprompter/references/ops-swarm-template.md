@@ -51,11 +51,11 @@ Why ops coordination is needed now (incident pressure, degraded reliability, sca
   - diagnostics -> remediation/observability (evidence + likely causes)
   - remediation -> verifier (change manifest + expected outcomes)
 - Shared artifacts:
-  - `/tmp/rpt-{taskname}-ops-triage.md`
-  - `/tmp/rpt-{taskname}-ops-rca.md`
-  - `/tmp/rpt-{taskname}-ops-remediation.md`
-  - `/tmp/rpt-{taskname}-ops-observability.md`
-  - `/tmp/rpt-{taskname}-ops-final.md`
+  - `.reprompt/runs/rpt-{taskname}-ops-triage.md`
+  - `.reprompt/runs/rpt-{taskname}-ops-rca.md`
+  - `.reprompt/runs/rpt-{taskname}-ops-remediation.md`
+  - `.reprompt/runs/rpt-{taskname}-ops-observability.md`
+  - `.reprompt/runs/rpt-{taskname}-ops-final.md`
 - Sync points:
   - Triage lock
   - RCA confidence checkpoint
@@ -78,7 +78,7 @@ Why ops coordination is needed now (incident pressure, degraded reliability, sca
 <artifact_contract>
 - One writer per artifact path
 - Every artifact must include: evidence, assumptions, risk level, next action
-- Final synthesis path: `/tmp/rpt-{taskname}-ops-final.md`
+- Final synthesis path: `.reprompt/runs/rpt-{taskname}-ops-final.md`
 </artifact_contract>
 
 <evaluation_loop>

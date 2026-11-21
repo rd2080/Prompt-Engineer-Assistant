@@ -39,7 +39,7 @@ function buildCard(text) {
       packet.command,
       "```",
       `Script file (not written yet): ${packet.script_path}`,
-      `Write it only if the user chooses to run the workflow: node scripts/workflow-command.js --input ${JSON.stringify(text)} --out-dir ${outDir}`,
+      `Write it only if the user chooses to run the workflow: node "${path.join(__dirname, "workflow-command.js")}" --input ${JSON.stringify(text)} --out-dir ${outDir}`,
     ],
   };
 }

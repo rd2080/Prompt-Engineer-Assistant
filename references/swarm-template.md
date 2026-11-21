@@ -15,7 +15,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 - Orchestration: {reprompter Option A (tmux) | B (TeamCreate+Agent) | C (sessions_spawn) | D (Codex) | E (sequential) | F (Grok CLI) | G (Hermes Agent) — see SKILL.md}
 - Topology: {hierarchical, mesh, ring, star}
 - Available agents: {agent types available}
-- Coordination surface: {shared TaskList, per-agent artifact files at /tmp/rpt-{taskname}-{role}.md, inter-agent SendMessage}
+- Coordination surface: {shared TaskList, per-agent artifact files at .reprompt/runs/rpt-{taskname}-{role}.md, inter-agent SendMessage}
 </context>
 
 <task>
@@ -48,7 +48,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 
 <coordination>
 - Handoff protocol: {artifact file each upstream agent writes, which downstream agents read}
-- Shared artifacts: {file paths — usually /tmp/rpt-{taskname}-{role}.md per agent, plus /tmp/rpt-{taskname}-final.md for synthesis}
+- Shared artifacts: {file paths — usually .reprompt/runs/rpt-{taskname}-{role}.md per agent, plus .reprompt/runs/rpt-{taskname}-final.md for synthesis}
 - Sync points: {TaskList status transitions or explicit SendMessage}
 - Conflict resolution: {how to handle disagreements}
 </coordination>
@@ -63,7 +63,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 </constraints>
 
 <output_format>
-{Per-agent artifact paths (e.g. /tmp/rpt-{taskname}-{role}.md), synthesis path (/tmp/rpt-{taskname}-final.md), coordination log}
+{Per-agent artifact paths (e.g. .reprompt/runs/rpt-{taskname}-{role}.md), synthesis path (.reprompt/runs/rpt-{taskname}-final.md), coordination log}
 </output_format>
 
 <success_criteria>
@@ -96,7 +96,7 @@ Swarm coordinator specializing in full-stack refactoring, GraphQL migration, and
 - Orchestration: reprompter Option B — TeamCreate + per-agent Agent(team_name=...) spawn; shared TaskList at ~/.claude/tasks/rpt-graphql-migration/
 - Current state: REST API with 15 endpoints
 - Target state: GraphQL API with equivalent functionality
-- Coordination surface: per-agent artifact files at /tmp/rpt-graphql-migration-{role}.md + SendMessage for cross-agent signalling
+- Coordination surface: per-agent artifact files at .reprompt/runs/rpt-graphql-migration-{role}.md + SendMessage for cross-agent signalling
 </context>
 
 <task>
@@ -108,7 +108,7 @@ Full-stack migration spanning 3 domains (backend, frontend, tests) — too compl
 </motivation>
 
 <requirements>
-1. **Per-agent deliverables**: Each agent produces reviewed, tested code in their domain, plus a summary artifact at /tmp/rpt-graphql-migration-{role}.md
+1. **Per-agent deliverables**: Each agent produces reviewed, tested code in their domain, plus a summary artifact at .reprompt/runs/rpt-graphql-migration-{role}.md
 2. **Handoff protocol**: Schema artifact must be written before backend/frontend implementation starts
 3. **Conflict resolution**: Architect has final say on schema; reviewer decides implementation disputes
 </requirements>
@@ -133,17 +133,17 @@ Full-stack migration spanning 3 domains (backend, frontend, tests) — too compl
 
 <coordination>
 - Handoff protocol (file artifacts + TaskList, not shared memory):
-  - architect → backend-coder + frontend-coder: /tmp/rpt-graphql-migration-schema.md (types + resolver stubs + client queries)
-  - backend-coder → tester: /tmp/rpt-graphql-migration-backend.md + TaskUpdate status=completed on "Backend Implementation"
-  - frontend-coder → tester: /tmp/rpt-graphql-migration-frontend.md + TaskUpdate status=completed on "Frontend Migration"
+  - architect → backend-coder + frontend-coder: .reprompt/runs/rpt-graphql-migration-schema.md (types + resolver stubs + client queries)
+  - backend-coder → tester: .reprompt/runs/rpt-graphql-migration-backend.md + TaskUpdate status=completed on "Backend Implementation"
+  - frontend-coder → tester: .reprompt/runs/rpt-graphql-migration-frontend.md + TaskUpdate status=completed on "Frontend Migration"
 
 - Shared artifacts:
-  - /tmp/rpt-graphql-migration-schema.md: Type definitions + resolver stubs + client query templates
-  - /tmp/rpt-graphql-migration-backend.md: Resolver implementations + notes
-  - /tmp/rpt-graphql-migration-frontend.md: Client migration summary
-  - /tmp/rpt-graphql-migration-tests.md: Test coverage report
-  - /tmp/rpt-graphql-migration-review.md: Reviewer notes per component
-  - /tmp/rpt-graphql-migration-final.md: Synthesis (written by team lead after all agents complete)
+  - .reprompt/runs/rpt-graphql-migration-schema.md: Type definitions + resolver stubs + client query templates
+  - .reprompt/runs/rpt-graphql-migration-backend.md: Resolver implementations + notes
+  - .reprompt/runs/rpt-graphql-migration-frontend.md: Client migration summary
+  - .reprompt/runs/rpt-graphql-migration-tests.md: Test coverage report
+  - .reprompt/runs/rpt-graphql-migration-review.md: Reviewer notes per component
+  - .reprompt/runs/rpt-graphql-migration-final.md: Synthesis (written by team lead after all agents complete)
 
 - Sync points:
   - After schema design: backend-coder + frontend-coder unblocked via TaskList
@@ -165,8 +165,8 @@ Full-stack migration spanning 3 domains (backend, frontend, tests) — too compl
 </constraints>
 
 <output_format>
-1. Per-agent artifact files at /tmp/rpt-graphql-migration-{role}.md (one per agent)
-2. Synthesis at /tmp/rpt-graphql-migration-final.md — all changes merged + per-role summaries
+1. Per-agent artifact files at .reprompt/runs/rpt-graphql-migration-{role}.md (one per agent)
+2. Synthesis at .reprompt/runs/rpt-graphql-migration-final.md — all changes merged + per-role summaries
 3. TaskList history as the coordination log
 </output_format>
 

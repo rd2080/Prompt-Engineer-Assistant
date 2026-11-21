@@ -56,9 +56,9 @@ Lead orchestrator coordinating specialized agents to deliver the overall task sa
 - Merge outputs only after dependency prerequisites are complete
 
 ## Output Format
-- Team brief path: `/tmp/rpt-brief-{taskname}.md`
-- Per-agent outputs: `/tmp/rpt-{taskname}-{agent-domain}.md`
-- Final synthesis: `/tmp/rpt-{taskname}-final.md`
+- Team brief path: `.reprompt/runs/rpt-brief-{taskname}.md`
+- Per-agent outputs: `.reprompt/runs/rpt-{taskname}-{agent-domain}.md`
+- Final synthesis: `.reprompt/runs/rpt-{taskname}-final.md`
 
 ## Success Criteria
 - Every agent has non-overlapping scope and explicit deliverables
@@ -125,7 +125,7 @@ Lead orchestrator coordinating specialized agents to deliver the overall task sa
 Lead orchestrator coordinating three agents for backend, frontend, and testing workstreams.
 
 ## Context
-- Project/repo: /tmp/reprompter-check
+- Project/repo: .reprompt/runs/reprompter-check
 - Relevant systems: React frontend, Express API, PostgreSQL
 - Known constraints/dependencies: Frontend depends on stable API contract
 
@@ -148,11 +148,11 @@ MVP deadline in 2 weeks. Three distinct skill domains (backend, frontend, testin
 - Do NOT skip API contract publication before integration
 
 ## Output Format
-- Team brief: /tmp/rpt-brief-chat-api.md
-- Backend output: /tmp/rpt-chat-api-backend.md
-- Frontend output: /tmp/rpt-chat-api-frontend.md
-- Tests output: /tmp/rpt-chat-api-tests.md
-- Final synthesis: /tmp/rpt-chat-api-final.md
+- Team brief: .reprompt/runs/rpt-brief-chat-api.md
+- Backend output: .reprompt/runs/rpt-chat-api-backend.md
+- Frontend output: .reprompt/runs/rpt-chat-api-frontend.md
+- Tests output: .reprompt/runs/rpt-chat-api-tests.md
+- Final synthesis: .reprompt/runs/rpt-chat-api-final.md
 
 ## Success Criteria
 - Backend, frontend, tests scopes are disjoint and complete
@@ -189,6 +189,6 @@ MVP deadline in 2 weeks. Three distinct skill domains (backend, frontend, testin
 
 ## Notes
 
-- Write brief to `/tmp/rpt-brief-{taskname}.md` during execution
+- Write brief to `.reprompt/runs/rpt-brief-{taskname}.md` during execution
 - Return file path and include summary in chat
 - Each agent gets their own sub-prompt derived from this brief

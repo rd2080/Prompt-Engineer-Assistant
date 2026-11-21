@@ -71,7 +71,7 @@ test("every mode that ends in a runnable prompt carries the run-mode question", 
   ];
   for (const prompt of cases) {
     const ctx = buildOutput(prompt, {}, "run-x").hookSpecificOutput.additionalContext;
-    assert.match(ctx, /Run mode \(after the final prompt/, `missing run mode for: ${prompt}`);
+    assert.match(ctx, /Run mode \(only after the user picks Run it now/, `missing run mode for: ${prompt}`);
   }
 });
 

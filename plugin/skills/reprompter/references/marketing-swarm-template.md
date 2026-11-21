@@ -52,9 +52,9 @@ Why this campaign matters now (launch window, growth target, conversion bottlene
   - copywriter -> distributor (ready-to-publish assets)
   - distributor -> analyst (execution log + timestamps)
 - Shared artifacts:
-  - `/tmp/rpt-{taskname}-campaign-brief.md`
-  - `/tmp/rpt-{taskname}-content-plan.md`
-  - `/tmp/rpt-{taskname}-performance.md`
+  - `.reprompt/runs/rpt-{taskname}-campaign-brief.md`
+  - `.reprompt/runs/rpt-{taskname}-content-plan.md`
+  - `.reprompt/runs/rpt-{taskname}-performance.md`
 - Sync points:
   - Pre-launch signoff
   - Mid-cycle optimization checkpoint
@@ -77,7 +77,7 @@ Why this campaign matters now (launch window, growth target, conversion bottlene
 <artifact_contract>
 - One writer per artifact path
 - All outputs must include: assumptions, actions, KPI impact, open risks
-- Final synthesis path: `/tmp/rpt-{taskname}-marketing-final.md`
+- Final synthesis path: `.reprompt/runs/rpt-{taskname}-marketing-final.md`
 </artifact_contract>
 
 <evaluation_loop>

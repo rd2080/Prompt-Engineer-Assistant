@@ -12,6 +12,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { evaluate } = require("./reprompt-score");
 
 const REFERENCES = path.join(__dirname, "..", "references");
 const TEAM = /^--team(?:\s+([\s\S]*))?$/;
@@ -35,9 +36,20 @@ const PROFILES = [
   ["research", "research-swarm-template.md", /\b(benchmark|compare|tradeoff|analysis|research|survey|literature)\b/i],
 ];
 
+// Picks the profile with the most keyword hits. Ties go to the earlier profile in PROFILES.
 function teamProfile(text) {
-  for (const [name, file, re] of PROFILES) if (re.test(text)) return { name, file: path.join(REFERENCES, file) };
-  return { name: "general", file: path.join(REFERENCES, "team-brief-template.md") };
+  let best = null;
+  for (const [name, file, re] of PROFILES) {
+    const hits = (String(text).match(new RegExp(re.source, "gi")) || []).length;
+    if (hits > 0 && (!best || hits > best.hits)) best = { name, file: path.join(REFERENCES, file), hits };
+  }
+  return best ? { name: best.name, file: best.file } : { name: "general", file: path.join(REFERENCES, "team-brief-template.md") };
+}
+
+// The script score for the rough prompt, so the model never has to invent one.
+function scoreLine(text, threshold) {
+  const ev = evaluate(text, threshold);
+  return `Prompt score (computed by script, not by the model): ${ev.overall}/10. Weakest: ${ev.weakest.join(", ")}. Target: ${threshold}+.`;
 }
 
 function emptyAsk(flag, what, mode) {
@@ -58,10 +70,11 @@ function buildTeamContext(arg, threshold, runId) {
     "RE-PROMPT PROTOCOL START",
     "TEAM MODE: the user wants one prompt that a lead agent can hand to a small team (multi-agent).",
     summary,
+    scoreLine(text, threshold),
     "The normal /reprompt protocol still applies: score the rough prompt by script first, ask questions until the script says GOOD ENOUGH and the coverage checklist is complete, choose the technique, write the plain sections.",
     `Read ${profile.file} and ${path.join(REFERENCES, "repromptverse-template.md")} once, after you show the starting score. Use them only as a checklist of what a team brief needs. Do not copy their XML into the prompt.`,
     "Ask about: which parts can run independently, what each agent must hand back (a file or a short report), who checks the result, the stop rule (max rounds or time), and which tool will run the team. Ask only about gaps.",
-    "The final prompt keeps the plain sections and adds, inside `## Task` or its own `## Team` section, a table with the columns Agent, Owns, Output, Check. Use 2 to 6 agents with no overlapping ownership, one writer per output file, an order (parallel or in sequence), a stop rule, and at most 2 retries per agent. If one agent can do the job, say so and give a normal single prompt instead.",
+    "The final prompt keeps the plain sections and adds, inside `## Task` or its own `## Team` section, a table with the columns Agent, Owns, Output, Check. Use 2 to 5 agents with no overlapping ownership, one writer per output file, an order (parallel or in sequence), a stop rule, and at most 2 retries per agent. If one agent can do the job, say so and give a normal single prompt instead.",
     "Never start the team yourself. After the final reply, the usual \"What next?\" choices apply; only start agents if the user picks \"Run it now\".",
     `Rough prompt: ${text}`,
     ...(runId ? [`Run id for the log: ${runId}`] : []),
@@ -77,8 +90,9 @@ function buildBuildContext(arg, threshold, runId) {
     "RE-PROMPT PROTOCOL START",
     "BUILD MODE: the user wants one prompt that builds a whole thing (an app, game, site, deck or document) in a single autonomous run.",
     summary,
+    scoreLine(text, threshold),
     "The normal /reprompt protocol still applies: score the rough prompt by script first, ask questions until the script says GOOD ENOUGH and the coverage checklist is complete, choose the technique, write the plain sections.",
-    `Read ${path.join(REFERENCES, "oneshot-template.md")} once, after you show the starting score. Use it as a checklist for the questions, in plain words and at most four: what they are making, anything it should feel like (ask for something the agent can look at, such as a link, screenshot or file), what it is built with, and how far it should go. Never use the words exemplar, orchestrator or termination condition with the user.`,
+    `Read ${path.join(REFERENCES, "oneshot-template.md")} once, after you show the starting score. Use it as a checklist for the questions, in plain words, inside the protocol's question rounds (aim the first round at these): what they are making, anything it should feel like (ask for something the agent can look at, such as a link, screenshot or file), what it is built with, and how far it should go. Never use the words exemplar, orchestrator or termination condition with the user.`,
     "The final prompt keeps the plain sections. Put a done-list of 5 to 8 checkable items under `## How to check it works`. Put every hard negative the user states (for example never touch auth, no new dependencies) word for word under `## Rules`. Do not add a no-libraries rule unless the user asks.",
     "Default to finishing in one session. Only write the long loop variant (loop keywords, hours of babysitting) if the user explicitly chooses it, and then say the cost in one plain sentence first.",
     "Never start building yourself. After the final reply, the usual \"What next?\" choices apply.",

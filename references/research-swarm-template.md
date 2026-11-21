@@ -51,10 +51,10 @@ Why structured multi-agent research is needed (time pressure, ambiguity, cross-d
   - skeptic -> synthesizer (challenges + risk flags)
   - analyst/skeptic -> synthesizer (final evidence matrix)
 - Shared artifacts:
-  - `/tmp/rpt-{taskname}-research-sources.md`
-  - `/tmp/rpt-{taskname}-research-analysis.md`
-  - `/tmp/rpt-{taskname}-research-redteam.md`
-  - `/tmp/rpt-{taskname}-research-final.md`
+  - `.reprompt/runs/rpt-{taskname}-research-sources.md`
+  - `.reprompt/runs/rpt-{taskname}-research-analysis.md`
+  - `.reprompt/runs/rpt-{taskname}-research-redteam.md`
+  - `.reprompt/runs/rpt-{taskname}-research-final.md`
 - Sync points:
   - Source sufficiency check
   - Evidence challenge checkpoint
@@ -78,7 +78,7 @@ Why structured multi-agent research is needed (time pressure, ambiguity, cross-d
 - One writer per artifact path
 - All claims must be tied to explicit sources or clearly marked assumptions
 - Confidence labels required: high/medium/low
-- Final synthesis path: `/tmp/rpt-{taskname}-research-final.md`
+- Final synthesis path: `.reprompt/runs/rpt-{taskname}-research-final.md`
 </artifact_contract>
 
 <evaluation_loop>

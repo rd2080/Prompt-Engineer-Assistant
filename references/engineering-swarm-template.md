@@ -51,11 +51,11 @@ Why coordinated engineering execution is required (cross-domain complexity, time
   - implementer -> tester/reviewer (change artifact + notes)
   - tester/reviewer -> integrator (pass/fail + risk list)
 - Shared artifacts:
-  - `/tmp/rpt-{taskname}-architecture.md`
-  - `/tmp/rpt-{taskname}-implementation.md`
-  - `/tmp/rpt-{taskname}-tests.md`
-  - `/tmp/rpt-{taskname}-review.md`
-  - `/tmp/rpt-{taskname}-engineering-final.md`
+  - `.reprompt/runs/rpt-{taskname}-architecture.md`
+  - `.reprompt/runs/rpt-{taskname}-implementation.md`
+  - `.reprompt/runs/rpt-{taskname}-tests.md`
+  - `.reprompt/runs/rpt-{taskname}-review.md`
+  - `.reprompt/runs/rpt-{taskname}-engineering-final.md`
 - Sync points:
   - Contract freeze
   - Test completion gate
@@ -79,7 +79,7 @@ Why coordinated engineering execution is required (cross-domain complexity, time
 - One writer per artifact path
 - Each artifact must include: assumptions, changes, evidence, open risks
 - Use precise file references for all claims
-- Final synthesis path: `/tmp/rpt-{taskname}-engineering-final.md`
+- Final synthesis path: `.reprompt/runs/rpt-{taskname}-engineering-final.md`
 </artifact_contract>
 
 <evaluation_loop>

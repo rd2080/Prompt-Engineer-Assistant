@@ -27,7 +27,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 </motivation>
 
 <requirements>
-- Define 2-6 agents with non-overlapping ownership
+- Define 2-5 agents with non-overlapping ownership
 - Define explicit handoff points and dependency order
 - Define measurable output for each agent
 - Define synthesis output and acceptance criteria
@@ -50,7 +50,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 </termination_policy>
 
 <artifact_contract>
-- Agent output path: `/tmp/rpt-{taskname}-{agent}.md`
+- Agent output path: `.reprompt/runs/rpt-{taskname}-{agent}.md`
 - Mandatory sections: {findings | decisions | risks | next actions}
 - File ownership: one writer per artifact
 - Handoff format: checklist + unresolved blockers
@@ -60,7 +60,7 @@ Prompting guidance: use clear sectioning (XML default; Markdown headers equally 
 - Score each artifact on: clarity, coverage, verifiability, boundary-respect
 - Accept if score >= {threshold}
 - Retry policy: max 2 retries with delta prompt only
-- Final synthesis path: `/tmp/rpt-{taskname}-final.md`
+- Final synthesis path: `.reprompt/runs/rpt-{taskname}-final.md`
 </evaluation_loop>
 
 <constraints>

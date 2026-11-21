@@ -130,6 +130,6 @@ return {
 ## Notes
 
 - For pipelines with real stage dependencies (fetch → transform → deploy), replace the `parallel()` body with `pipeline(items, stage1, stage2)` — each item flows through stages independently, no barrier.
-- The parent writes the `/tmp/rpt-{taskname}-{role}.md` mirror **after** the run returns, so Status Line / Phase-4 / flywheel keep working without the script touching files.
+- The parent writes the `.reprompt/runs/rpt-{taskname}-{role}.md` mirror **after** the run returns, so Status Line / Phase-4 / flywheel keep working without the script touching files.
 - Full runtime contract: `references/runtime/claude-workflow-runtime.md`.
 - Compiler: `scripts/workflow-command.js` (`buildWorkflowCommand`, `buildWorkflowScript`, `parseBudget`).

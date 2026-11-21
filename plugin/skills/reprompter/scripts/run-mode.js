@@ -53,7 +53,7 @@ function loopStep(mode, doneList, results, action) {
 
 function runModeContextLine() {
   const modes = RUN_MODES.map((m, i) => `(${String.fromCharCode(97 + i)}) ${m.label}`).join(", ");
-  return `Run mode (after the final prompt is delivered, ask once with AskUserQuestion, before any build starts): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}.`;
+  return `Run mode (only after the user picks Run it now: ask once with AskUserQuestion, before any build starts): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}.`;
 }
 
 module.exports = { RUN_MODES, GATED_ACTIONS, parseRunMode, gatedHits, decideAction, loopStep, runModeContextLine };
