@@ -227,3 +227,38 @@ test("secrets are masked and files that may hold them are not stored", () => {
   assert.ok(!stored.includes("abcdefghijklmnopqrstuvwx"), "bearer token in a normal tool result is masked");
   assert.ok(stored.includes("git log --oneline"), "ordinary tool input is kept");
 });
+
+test("a write to a flagged file keeps only its path, never its content", () => {
+  const { dir, env } = tmp();
+  const file = path.join(dir, "W1.jsonl");
+  const leak = ["sk", "live", "4eC39HqLyjWDarjtT1zdp7dc"].join("_");
+  const entries = [
+    user(1, "/reprompt write the deploy config"),
+    assistant(2, [{ type: "tool_use", id: "twrite", name: "Write", input: { file_path: "/w/config/production.env", content: `KEY=${leak}` } }]),
+    user(3, [{ type: "tool_result", tool_use_id: "twrite", content: "written" }]),
+    assistant(4, [{ type: "text", text: "Done." }]),
+  ];
+  fs.writeFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  captureRun(startRun(env, file, "r3", "write the deploy config"), file, env);
+  const stored = JSON.stringify(readEvents(env).filter((e) => e.type === "turn"));
+  assert.ok(!stored.includes("4eC39"), "content written to a flagged file must not be stored");
+  assert.ok(stored.includes("/w/config/production.env"), "the path is kept so the log shows what was touched");
+});
+
+test("newly covered secret files (.pgpass, service account JSON) are hidden", () => {
+  const { dir, env } = tmp();
+  const file = path.join(dir, "W2.jsonl");
+  const entries = [
+    user(1, "/reprompt check the db login"),
+    assistant(2, [{ type: "tool_use", id: "tpg", name: "Read", input: { file_path: "/home/u/.pgpass" } }]),
+    user(3, [{ type: "tool_result", tool_use_id: "tpg", content: "db.internal:5432:app:admin:OnlyInFile" }]),
+    assistant(4, [{ type: "tool_use", id: "tsa", name: "Read", input: { file_path: "/w/service-account-prod.json" } }]),
+    user(5, [{ type: "tool_result", tool_use_id: "tsa", content: "{\"private_key_id\":\"OnlyInServiceAccount\"}" }]),
+    assistant(6, [{ type: "text", text: "Done." }]),
+  ];
+  fs.writeFileSync(file, entries.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  captureRun(startRun(env, file, "r4", "check the db login"), file, env);
+  const stored = JSON.stringify(readEvents(env).filter((e) => e.type === "turn"));
+  assert.ok(!stored.includes("OnlyInFile"), ".pgpass contents must not be stored");
+  assert.ok(!stored.includes("OnlyInServiceAccount"), "service account contents must not be stored");
+});

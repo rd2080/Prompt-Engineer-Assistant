@@ -21,7 +21,7 @@ function floorsFromEnv(env = process.env) {
     minSpecificity: floorFromEnv("REPROMPT_MIN_SPECIFICITY", DEFAULT_MIN_SPECIFICITY, env),
   };
 }
-const { newRunId, logStart } = require("./reprompt-log");
+const { newRunId, logStart, enabled, logPath } = require("./reprompt-log");
 const { matchTemplate, enabled: templatesEnabled } = require("./template-match");
 const { draftFromOutput, readSource, parseFrom } = require("./reverse-draft");
 const { parseGoal, buildGoalContext } = require("./goal-mode");
@@ -199,6 +199,8 @@ if (require.main === module) {
     const payload = raw.trim() ? JSON.parse(raw) : {};
     const runId = newRunId();
     const output = buildOutput(payload.prompt, process.env, runId, payload.cwd);
+    // First run with logging on: the log is about to be created, so say where it is.
+    const firstLogRun = enabled(process.env) && !require("node:fs").existsSync(logPath(process.env));
     if (output) {
       try {
         const request = (COMMAND.exec(String(payload.prompt || ""))[1] || "").trim();
@@ -218,9 +220,14 @@ if (require.main === module) {
         process.stderr.write(`reprompt-hook: could not write the run start to the log: ${e && e.message}\n`);
       }
     }
+    if (output && firstLogRun && (COMMAND.exec(String(payload.prompt || ""))[1] || "").trim()) {
+      const note = `Your /reprompt runs are saved on this computer in ${logPath(process.env)} (owner-only). Set REPROMPT_LOG=0 to turn this off.`;
+      output.systemMessage = [output.systemMessage, note].filter(Boolean).join(" ");
+    }
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch {
-    /* fail-soft and silent */
+    // Never block the prompt, but do not fail silently: say what happened in one line.
+    process.stdout.write(`${JSON.stringify({ systemMessage: "/reprompt could not start (the hook hit an error). Try again; if it keeps happening, check the install steps in the README." })}\n`);
   }
   process.exit(0);
 }

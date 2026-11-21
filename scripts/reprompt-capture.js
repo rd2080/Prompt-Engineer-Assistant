@@ -52,7 +52,7 @@ const COMMAND_RE = /^\s*\/(?:reprompter:(?:reprompter|reprompt)|reprompt)(?:\s|$
 const { redact } = require("./redact");
 
 // Tool calls that read or show a file likely to hold secrets: their results are not stored.
-const SENSITIVE_RE = /(?:^|[\s"'/])\.env(?:\.[\w-]+)?(?=$|[\s"'])|\.(?:pem|key|p12|pfx|kdbx)\b|secret|credential|id_rsa|\.npmrc|\.netrc/i;
+const SENSITIVE_RE = /\.env(?:\.[\w-]+)?\b|\.envrc\b|\.(?:pem|key|p12|pfx|kdbx|tfstate|pgpass|pypirc)\b|\.my\.cnf\b|\.npmrc\b|\.netrc\b|secret|credential|id_(?:rsa|ed25519|ecdsa|dsa)\b|kube\/config|docker\/config\.json|service-account[\w.-]*\.json/i;
 const NOT_STORED = "[not stored: this tool read a file that may hold secrets]";
 
 function cut(value) {
@@ -69,7 +69,11 @@ function sensitiveToolIds(entries) {
   for (const e of entries) {
     if (e.type !== "assistant" || !e.message || !Array.isArray(e.message.content)) continue;
     for (const b of e.message.content) {
-      if (b && b.type === "tool_use" && SENSITIVE_RE.test(JSON.stringify(b.input || {}))) ids.add(b.id);
+      // Judge only the target of the call (file, path or command), not the whole call, so a
+      // prompt that merely mentions a secret does not hide an ordinary tool result.
+      const input = (b && b.input) || {};
+      const target = [input.file_path, input.path, input.command].filter((v) => typeof v === "string").join(" ");
+      if (b && b.type === "tool_use" && SENSITIVE_RE.test(target)) ids.add(b.id);
     }
   }
   return ids;
@@ -160,7 +164,10 @@ function entryToTurn(entry, sensitive = new Set()) {
     const c = Array.isArray(entry.message.content) ? entry.message.content : [];
     const text = c.filter((b) => b.type === "text").map((b) => b.text).join("\n");
     const thinking = c.filter((b) => b.type === "thinking" && b.thinking).map((b) => b.thinking).join("\n");
-    const toolUses = c.filter((b) => b.type === "tool_use").map((b) => ({ id: b.id, name: b.name, input: cut(b.input) }));
+    // A flagged call keeps only its target path: the content it writes or reads may hold a secret.
+    const toolUses = c
+      .filter((b) => b.type === "tool_use")
+      .map((b) => ({ id: b.id, name: b.name, input: sensitive.has(b.id) ? { file_path: b.input && b.input.file_path, note: NOT_STORED } : cut(b.input) }));
     return {
       ...base,
       role: "assistant",
