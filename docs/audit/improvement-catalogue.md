@@ -35,8 +35,8 @@ Filled in below as each agent reports.
 19. **The first screen is a grade in developer terms.** "Weakest: verifiability, decomposition" and "below the target". Fix: plain labels, such as "Starting point 3.1 of 10. Still missing: how you'll know it worked." *Status: fixed (tested).*
 20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: not changed. Conflicts with your requirement of no limit on questions; a visible round counter (no cap) is the compromise to choose.*
 21. **Expert vocabulary asked of the user.** "Technique" line, "source type", "fit score". Fix: choose silently, ask one plain example question. *Status: designed.*
-22. **Run-mode labels use git terms.** "Branch", "merge to main", "done-list". Fix: plain labels such as "Do it all without asking" and "Check with me before anything public, deleted or paid". *Status: designed.*
-23. **No guidance on what to do with the prompt.** "Run it now" could be read as "edit my project". Fix: one line under the code block: paste into any AI tool, or have Claude do it here. *Status: designed.*
+22. **Run-mode labels use git terms.** "Branch", "merge to main", "done-list". Fix: plain labels such as "Do it all without asking" and "Check with me before anything public, deleted or paid". *Status: fixed (tested).*
+23. **No guidance on what to do with the prompt.** "Run it now" could be read as "edit my project". Fix: one line under the code block: paste into any AI tool, or have Claude do it here. *Status: fixed (tested).*
 24. **Logging to disk is not disclosed on first use.** Fix: a one-time `systemMessage` naming the log path and `REPROMPT_LOG=0`. *Status: fixed (tested).*
 25. **Developer steps sit in the user guide.** Fix: split README into "Using /reprompt" and "For developers". *Status: designed.*
 

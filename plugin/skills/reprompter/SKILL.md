@@ -127,7 +127,7 @@ RPT_EOF
 
 After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices:
 
-- "Run it now": first ask the run-mode question (below), then carry out the delivered prompt in the chosen mode.
+- "Run it now" (Claude does the work here; or choose "Copy to clipboard" and paste the prompt into any AI tool): first ask the run-mode question (below), then carry out the delivered prompt in the chosen mode.
 - "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
 - "Adjust it": ask what to change, then rescore with the script and log the change as before.
 - "Done": ask for the verdict (see "The verdict" below), then say nothing more.
@@ -142,9 +142,9 @@ RPT_EOF
 
 Ask once with `AskUserQuestion`: "How should I run this?" and the choices:
 
-- "Autonomous loop": keep building until every item on the prompt's done-list passes, then stop and report. Do not ask questions while it runs.
-- "Ask before critical actions": run without asking, but stop and ask before any gated action: production deploys or prod data; push or merge to main; delete files or data; install packages or call paid APIs. The user may add more.
-- "Step by step": the current behaviour, one step at a time with the user driving.
+- "Autonomous loop" (in plain words: do it all without asking): keep building until every item on the prompt's done-list passes, then stop and report. Do not ask questions while it runs.
+- "Ask before critical actions" (in plain words: check with me before anything public, deleted or paid): run without asking, but stop and ask before any gated action: production deploys or prod data; push or merge to main; delete files or data; install packages or call paid APIs. The user may add more.
+- "Step by step" (in plain words: one step at a time, you drive): the current behaviour, one step at a time with the user driving.
 
 Work on a branch, never push to main, and log the chosen mode with the run id. Only the user's pick starts the build; never guess a mode.
 

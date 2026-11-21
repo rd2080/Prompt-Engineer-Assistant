@@ -186,3 +186,11 @@ test("without a runId nothing is written to the log", () => {
   });
   assert.equal(fs.existsSync(logFile), false);
 });
+
+test("the run-mode choices and Run it now say in plain words what they do", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /in plain words: do it all without asking/);
+  assert.match(skill, /in plain words: check with me before anything public, deleted or paid/);
+  assert.match(skill, /in plain words: one step at a time, you drive/);
+  assert.match(skill, /paste the prompt into any AI tool/);
+});
