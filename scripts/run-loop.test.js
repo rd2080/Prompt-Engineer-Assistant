@@ -1,0 +1,94 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const { spawnSync } = require("node:child_process");
+const { parseRequest, decide } = require("./run-loop");
+const { GATED_ACTIONS, loopStep } = require("./run-mode");
+const { buildOutput } = require("./reprompt-hook");
+
+const CLI = path.join(__dirname, "run-loop.js");
+const runCli = (input) => spawnSync(process.execPath, [CLI], { input, encoding: "utf8" });
+
+test("CLI answers run for an ordinary action in autonomous mode", () => {
+  const r = runCli(JSON.stringify({ mode: "autonomous", doneList: ["site builds"], results: {}, action: "write the home page" }));
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.decision, "run");
+  assert.equal(out.status, "continue");
+  assert.deepEqual(out.gated, []);
+});
+
+test("CLI answers done when every done-list item passes", () => {
+  const r = runCli(JSON.stringify({ mode: "autonomous", doneList: ["a", "b"], results: { a: true, b: true }, action: "final check" }));
+  assert.equal(JSON.parse(r.stdout).status, "done");
+});
+
+test("CLI asks before a gated action in gated mode and names the gate", () => {
+  const r = runCli(JSON.stringify({ mode: "gated", doneList: ["x"], results: {}, action: "git push origin main" }));
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.decision, "ask");
+  assert.equal(out.status, "ask");
+  assert.deepEqual(out.gated, ["main"]);
+});
+
+test("CLI runs a gated action in autonomous mode (the user chose no prompts there)", () => {
+  const out = decide({ mode: "autonomous", doneList: ["x"], results: {}, action: "git push origin main" });
+  assert.equal(out.decision, "run");
+});
+
+test("CLI refuses an autonomous run with an empty done-list", () => {
+  const out = decide({ mode: "autonomous", doneList: [], results: {}, action: "anything" });
+  assert.equal(out.status, "blocked");
+  assert.match(out.reason, /non-empty done-list/);
+});
+
+test("CLI exits 2 on input it cannot read, with a reason", () => {
+  assert.equal(runCli("not json").status, 2);
+  assert.equal(runCli(JSON.stringify({ mode: "fast" })).status, 2);
+  assert.equal(runCli(JSON.stringify({ mode: "step", doneList: [1] })).status, 2);
+  assert.equal(runCli(JSON.stringify({ mode: "step", results: [] })).status, 2);
+  assert.match(runCli(JSON.stringify({ mode: "fast" })).stderr, /mode must be one of/);
+});
+
+test("parseRequest fills defaults for optional fields", () => {
+  const req = parseRequest(JSON.stringify({ mode: "step" }));
+  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "" });
+});
+
+test("loopStep refuses an empty done-list only in autonomous mode", () => {
+  assert.equal(loopStep("step", [], {}, "x").status, "continue");
+  assert.equal(loopStep("autonomous", [], {}, "x").status, "blocked");
+});
+
+test("every mode that ends in a runnable prompt carries the run-mode question", () => {
+  const cases = [
+    "/reprompt --goal ship the login fix with tests",
+    "/reprompt --workflow compare three parsers in parallel",
+    "/reprompt --team build a small blog with three agents",
+    "/reprompt --build a todo app with tests and a done-list",
+  ];
+  for (const prompt of cases) {
+    const ctx = buildOutput(prompt, {}, "run-x").hookSpecificOutput.additionalContext;
+    assert.match(ctx, /Run mode \(after the final prompt/, `missing run mode for: ${prompt}`);
+  }
+});
+
+test("the skill's gated list matches the code's gated list (no drift)", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  for (const g of GATED_ACTIONS) {
+    assert.ok(skill.toLowerCase().includes(g.label.toLowerCase()), `SKILL.md is missing the gated action: ${g.label}`);
+  }
+});
+
+test("the skill tells the model to call run-loop before each action", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /run-loop\.js/);
+});
+
+test("the skill says what to do when web search is denied for example sources", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /web search is denied or unavailable/);
+  assert.match(skill, /unverified, not checked against a live page/);
+});

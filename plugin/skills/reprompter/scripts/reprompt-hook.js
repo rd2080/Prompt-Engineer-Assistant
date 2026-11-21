@@ -68,6 +68,13 @@ function referenceLine(request) {
     : null;
 }
 
+// Adds the run-mode question to a mode's context. Leaves other fields untouched.
+function withRunMode(out) {
+  const ctx = out && out.hookSpecificOutput && out.hookSpecificOutput.additionalContext;
+  if (!ctx) return out;
+  return { ...out, hookSpecificOutput: { ...out.hookSpecificOutput, additionalContext: `${ctx}\n${runModeContextLine()}` } };
+}
+
 function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
   const match = COMMAND.exec(String(prompt || ""));
   if (!match) return null;
@@ -84,17 +91,18 @@ function buildOutput(prompt, env = process.env, runId = null, cwd = null) {
     };
   }
 
+  // Every mode that ends in a runnable prompt gets the run-mode question too.
   const reverse = parseFrom(request);
-  if (reverse) return buildReverseOutput(reverse.arg, threshold, runId, env);
+  if (reverse) return withRunMode(buildReverseOutput(reverse.arg, threshold, runId, env));
   const goal = parseGoal(request);
-  if (goal) return buildGoalContext(goal.arg, threshold, runId);
+  if (goal) return withRunMode(buildGoalContext(goal.arg, threshold, runId));
 
   const workflow = parseWorkflow(request);
-  if (workflow) return buildWorkflowContext(workflow.arg, threshold, runId);
+  if (workflow) return withRunMode(buildWorkflowContext(workflow.arg, threshold, runId));
   const team = parseTeam(request);
-  if (team) return buildTeamContext(team.arg, threshold, runId);
+  if (team) return withRunMode(buildTeamContext(team.arg, threshold, runId));
   const build = parseBuild(request);
-  if (build) return buildBuildContext(build.arg, threshold, runId);
+  if (build) return withRunMode(buildBuildContext(build.arg, threshold, runId));
 
   const evaluation = evaluate(request, threshold, floorsFromEnv(env));
   const dims = Object.entries(evaluation.dimensions)

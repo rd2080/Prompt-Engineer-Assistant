@@ -41,6 +41,10 @@ function decideAction(mode, action) {
 // comes up in gated mode. Pure check, used by the skill text and tests.
 function loopStep(mode, doneList, results, action) {
   if (decideAction(mode, action) === "ask") return { status: "ask", reason: gatedHits(action).join(", ") };
+  // An empty done-list would pass at once and stop the loop before any work: refuse it.
+  if (mode === "autonomous" && (!Array.isArray(doneList) || doneList.length === 0)) {
+    return { status: "blocked", reason: "autonomous mode needs a non-empty done-list" };
+  }
   const pending = doneList.filter((item) => results[item] !== true);
   if (mode === "autonomous" && pending.length === 0) return { status: "done", reason: "all done-list items pass" };
   return { status: "continue", reason: pending.length ? `${pending.length} item(s) pending` : "" };
