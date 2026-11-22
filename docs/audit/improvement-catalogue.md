@@ -33,7 +33,7 @@ Filled in below as each agent reports.
 17. **Hook errors are silent.** `reprompt-hook.js` swallows exceptions and exits 0, so the user sees nothing. Fix: on a caught error, emit a short `systemMessage` naming the failure. *Status: fixed (tested).*
 18. **Bare `/reprompt` shows nothing on screen.** *Status: fixed (visible `systemMessage` added, test updated).*
 19. **The first screen is a grade in developer terms.** "Weakest: verifiability, decomposition" and "below the target". Fix: plain labels, such as "Starting point 3.1 of 10. Still missing: how you'll know it worked." *Status: fixed (tested).*
-20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: not changed. Conflicts with your requirement of no limit on questions; a visible round counter (no cap) is the compromise to choose.*
+20. **Questions have no visible end.** "There is no limit on questions." Fix: show "Round n of 3", make "Skip and use assumptions" the visible default. *Status: designed. Decision (user): no limit on questions, so no round cap. The visible round number (for example "Round 2") is the agreed compromise and is not built yet.*
 21. **Expert vocabulary asked of the user.** "Technique" line, "source type", "fit score". Fix: choose silently, ask one plain example question. *Status: designed.*
 22. **Run-mode labels use git terms.** "Branch", "merge to main", "done-list". Fix: plain labels such as "Do it all without asking" and "Check with me before anything public, deleted or paid". *Status: fixed (tested).*
 23. **No guidance on what to do with the prompt.** "Run it now" could be read as "edit my project". Fix: one line under the code block: paste into any AI tool, or have Claude do it here. *Status: fixed (tested).*
@@ -109,4 +109,4 @@ Filled in below as each agent reports.
 
 ### Found while measuring (new)
 
-78. **The gate target sits above the average good prompt.** `npm run measure:scorer` shows the scorer separates labelled good and weak prompts (pairwise accuracy 0.997), but the mean score of the labelled good prompts is 4.7 against a gate of 7. The gate is set on purpose (it was calibrated on delivered prompts), so this is a decision for the team: either accept that most good prompts need questions, or recalibrate the threshold on fresh labels. *Status: open (decision for you).*
+78. **The gate target sits above the average good prompt.** `npm run measure:scorer` shows the scorer separates labelled good and weak prompts (pairwise accuracy 0.997), but the mean score of the labelled good prompts is 4.7 against a gate of 7. The gate is set on purpose (it was calibrated on delivered prompts), so this is a decision for the team: either accept that most good prompts need questions, or recalibrate the threshold on fresh labels. *Status: decided (user): keep the gate at 7/10. Most good prompts will still get questions; no threshold change.*
