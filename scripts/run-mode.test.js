@@ -48,6 +48,15 @@ test("context line lists all three modes and the gated actions", () => {
   assert.match(line, /Production deploys or prod data/);
 });
 
+test("the run-check line gives the absolute run-loop path and the done-list source", () => {
+  const path = require("node:path");
+  const line = runModeContextLine();
+  const abs = path.join(__dirname, "run-loop.js");
+  assert.ok(line.includes(`node "${abs}"`), "absolute run-loop path present");
+  assert.ok(require("node:fs").existsSync(abs), "the path points at a real file");
+  assert.match(line, /How to check it works/);
+});
+
 test("hook context carries the run-mode question on every /reprompt prompt", () => {
   const { buildOutput } = require("./reprompt-hook");
   const ctx = buildOutput("/reprompt write a poem about autumn", {}, "r9").hookSpecificOutput.additionalContext;

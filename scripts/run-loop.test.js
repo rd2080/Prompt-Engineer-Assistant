@@ -90,7 +90,14 @@ test("the skill tells the model to call run-loop before each action", () => {
 test("the skill says what to do when web search is denied for example sources", () => {
   const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
   assert.match(skill, /web search is denied or unavailable/);
-  assert.match(skill, /unverified, not checked against a live page/);
+  assert.match(skill, /name no companies, products or tools/);
+  assert.doesNotMatch(skill, /list companies from memory/);
+});
+
+test("the skill's final-prompt rules stop prompts asking for unavailable tools or false 'sent' messages", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /Placeholder images are SVG files/);
+  assert.match(skill, /"not connected yet" note, never a "sent" message/);
 });
 
 test("typing /reprompt with no text shows a visible hint, not only model context", () => {
