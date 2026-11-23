@@ -34,12 +34,22 @@ function floorFromEnv(name, fallback, env = process.env) {
   return env[name] !== undefined && env[name] !== "" && Number.isFinite(parsed) && parsed >= 0 && parsed <= 10 ? parsed : fallback;
 }
 
+// Final prompts are held to stricter floors than the user's raw request. Templated
+// prompts can clear the plain gate with no checkable success test, so verifiability
+// must reach 5 and specificity 6 before a delivered prompt counts as good.
+const FINAL_FLOORS = { minSpecificity: 6, byDimension: { verifiability: 5 } };
+
 function evaluate(text, threshold = DEFAULT_THRESHOLD, floors = {}) {
   const minDimension = floors.minDimension ?? DEFAULT_MIN_DIMENSION;
   const minSpecificity = floors.minSpecificity ?? DEFAULT_MIN_SPECIFICITY;
+  const byDimension = floors.byDimension || {};
   const result = scorePrompt(String(text || ""));
+  const floorOf = (name) => {
+    if (byDimension[name] !== undefined) return Math.max(minDimension, byDimension[name]);
+    return name === "specificity" ? Math.max(minDimension, minSpecificity) : minDimension;
+  };
   const blockers = Object.entries(result.dimensions)
-    .map(([name, value]) => ({ name, value, floor: name === "specificity" ? Math.max(minDimension, minSpecificity) : minDimension }))
+    .map(([name, value]) => ({ name, value, floor: floorOf(name) }))
     .filter((d) => d.value < d.floor)
     .map((d) => `${d.name} ${d.value}/10 is under ${d.floor}`);
   const reachedScore = result.overall >= threshold;
@@ -67,15 +77,17 @@ function readStdin() {
   }
 }
 
-module.exports = { evaluate, formatReport, thresholdFromEnv, floorFromEnv, DEFAULT_THRESHOLD, DEFAULT_MIN_DIMENSION, DEFAULT_MIN_SPECIFICITY };
+module.exports = { evaluate, formatReport, thresholdFromEnv, floorFromEnv, FINAL_FLOORS, DEFAULT_THRESHOLD, DEFAULT_MIN_DIMENSION, DEFAULT_MIN_SPECIFICITY };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const textIndex = args.indexOf("--text");
   const text = textIndex !== -1 ? args[textIndex + 1] || "" : readStdin();
+  const finalMode = args.includes("--final");
   const evaluation = evaluate(text, thresholdFromEnv(), {
     minDimension: floorFromEnv("REPROMPT_MIN_DIMENSION", DEFAULT_MIN_DIMENSION),
     minSpecificity: floorFromEnv("REPROMPT_MIN_SPECIFICITY", DEFAULT_MIN_SPECIFICITY),
+    ...(finalMode ? FINAL_FLOORS : {}),
   });
   process.stdout.write(
     args.includes("--json") ? `${JSON.stringify(evaluation, null, 2)}\n` : `${formatReport(evaluation)}\n`

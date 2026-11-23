@@ -60,7 +60,7 @@ function readStdinSafe() {
 }
 
 // The request points at existing solutions, a template or a sample to follow.
-const REFERENCE_SIGNAL = /\b(already (?:in|on|exist\w*|available)|existing (?:solutions?|tools?|plugins?|projects?|examples?|implementations?|templates?)|(?:copy|imitate|mimic|follow|clone|model it on|based on) (?:the |these |those |what )?(?:existing|others?|marketplace|competitors?|reference|samples?|examples?|templates?)|like (?:the )?(?:existing|other) |marketplace|reference (?:material|implementation|design)|here is (?:an|a|my) (?:example|sample|template)|sample output)\b/i;
+const REFERENCE_SIGNAL = /\b(already (?:in|on|exist\w*|available)|existing (?:solutions?|tools?|plugins?|projects?|examples?|implementations?|templates?)|(?:copy|imitate|mimic|follow|clone|model it on|based on) (?:the |these |those |what )?(?:existing|others?|marketplace|competitors?|reference|samples?|examples?|templates?)|like (?:the )?(?:existing|other) |marketplace|reference (?:material|implementation|design)|here is (?:an|a|my) (?:example|sample|template)|sample output|similar to (?:[\w-]+ ){0,3}[\w-]+s\b|inspir(?:ed|ation)\w*|in the style of|study (?:many|other|their|the existing|existing) \w+|like (?:the )?(?:home ?screen|home ?page|landing page|website|site|app|product)s? (?:of|from) )\b/i;
 
 function referenceLine(request) {
   return REFERENCE_SIGNAL.test(request)

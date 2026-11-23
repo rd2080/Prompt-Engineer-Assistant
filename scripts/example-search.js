@@ -10,7 +10,9 @@ const MAX_ENTRIES = 3;
 const SOURCE_TYPES = ["screenshots", "html-page", "reviews", "public-code", "docs", "pdf", "video"];
 
 // Problem wording that usually needs labelled examples.
-const FEW_SHOT_SIGNAL = /\b(classif\w*|categori[sz]\w*|label\w*|tag(ging)?|extract\w*|sentiment|few[- ]shot|one[- ]shot|example output|sample output|scor(e|ing) (each|every)|triage|route|detect\w*)\b/i;
+// Also catches requests that point at other products or sites as models ("similar to other
+// portfolio websites", "inspired by", "study many portfolios"): those need examples too.
+const FEW_SHOT_SIGNAL = /\b(classif\w*|categori[sz]\w*|label\w*|tag(ging)?|extract\w*|sentiment|few[- ]shot|one[- ]shot|example output|sample output|scor(e|ing) (each|every)|triage|route|detect\w*|similar to (?:[\w-]+ ){0,3}[\w-]+s\b|inspir(?:ed|ation)\w*|in the style of|study (?:many|other|their|the existing|existing)|like (?:the )?(?:home ?screen|home ?page|landing page|website|site|app|product)s?)\b/i;
 
 function looksLikeFewShot(request) {
   return FEW_SHOT_SIGNAL.test(String(request || ""));

@@ -58,7 +58,8 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { scorePrompt } = require("./scorer");
-const { evaluate: gateOf } = require("./reprompt-score");
+const { evaluate, FINAL_FLOORS, DEFAULT_THRESHOLD } = require("./reprompt-score");
+const gateOf = (text, threshold = DEFAULT_THRESHOLD, floors = {}) => evaluate(text, threshold, floors);
 const { redact } = require("./redact");
 
 function logPath(env = process.env) {
@@ -123,7 +124,7 @@ function logStart(runId, prompt, env = process.env, context = {}) {
 
 function logEnd(runId, fields, finalPrompt, env = process.env) {
   const { overall, dimensions, weakest } = scorePrompt(finalPrompt);
-  const gate = gateOf(finalPrompt);
+  const gate = gateOf(finalPrompt, DEFAULT_THRESHOLD, FINAL_FLOORS);
   const start = readEvents(env).find((e) => e.runId === runId && e.type === "start");
   const durationMs = start && start.ts ? Date.now() - Date.parse(start.ts) : undefined;
   return appendEvent(
