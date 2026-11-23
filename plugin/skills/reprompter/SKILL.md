@@ -1,6 +1,5 @@
 ---
 name: reprompt
-disable-model-invocation: true
 allowed-tools: Bash(node *reprompt-score.js*), Bash(node *reprompt-log.js*), Bash(node *reprompt-copy.js*), Bash(node *project-memory.js*)
 description: |
   Runs only when the user types the /reprompt command. Never select this skill from keywords or phrasing, and never offer it on your own.
