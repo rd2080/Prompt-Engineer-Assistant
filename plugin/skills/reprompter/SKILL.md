@@ -125,11 +125,12 @@ RPT_EOF
    - **Examples:** how many there are and their status: `Provided by you`, `Drafted by me and approved by you`, `Drafted by me, not reviewed`, `Left out`, or `Not needed (zero-shot)`.
    - **Assumptions I made because you skipped questions:** only if the user skipped. One short bullet each.
    - **Still weak:** dimensions under 5, in plain words, with what would improve them.
-   - A closing question, one short line saying the next steps are offered below: run it now, copy it to the clipboard, adjust it, or done.
+
+Do not end the reply with a question, an offer or a "next steps" line. The form in "The handoff" is the only place the next step is asked, so the user answers once.
 
 ### The handoff (after the reply)
 
-After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices:
+After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices. This form is the only prompt after the delivered prompt: never also ask run, adjust or copy in plain text first.
 
 - "Run it now" (Claude does the work here; or choose "Copy to clipboard" and paste the prompt into any AI tool): first ask the run-mode question (below), then carry out the delivered prompt in the chosen mode.
 - "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
