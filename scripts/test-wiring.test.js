@@ -43,12 +43,12 @@ test("CONTRIBUTING names only scripts that exist", () => {
   assert.deepEqual(missing, []);
 });
 
-test("team briefs ask for a done-list, and the skill says the gate is advisory", () => {
+test("team briefs ask for a done-list, and the skill says the run check is required", () => {
   const { buildTeamContext } = require("./team-mode");
   const ctx = buildTeamContext("build a small blog with three agents", 7, "r9").hookSpecificOutput.additionalContext;
   assert.match(ctx, /## Done list/);
   const skill = fs.readFileSync(path.join(root, "SKILL.md"), "utf8");
-  assert.match(skill, /The gate is advisory/);
+  assert.match(skill, /The run check is required/);
 });
 
 test("the README documents the headless run and it names a real plugin folder", () => {

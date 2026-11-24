@@ -21,7 +21,7 @@ test("CLI answers run for an ordinary action in autonomous mode", () => {
 });
 
 test("CLI answers done when every done-list item passes", () => {
-  const r = runCli(JSON.stringify({ mode: "autonomous", doneList: ["a", "b"], results: { a: true, b: true }, action: "final check" }));
+  const r = runCli(JSON.stringify({ mode: "autonomous", doneList: ["a", "b"], results: { a: true, b: true }, evidence: { a: "checked 2 files", b: "checked 1 file" }, action: "final check" }));
   assert.equal(JSON.parse(r.stdout).status, "done");
 });
 
@@ -54,7 +54,7 @@ test("CLI exits 2 on input it cannot read, with a reason", () => {
 
 test("parseRequest fills defaults for optional fields", () => {
   const req = parseRequest(JSON.stringify({ mode: "step" }));
-  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, action: "", statePath: undefined, runId: undefined });
+  assert.deepEqual(req, { mode: "step", doneList: [], results: {}, evidence: {}, checks: {}, action: "", statePath: undefined, runId: undefined });
 });
 
 test("loopStep refuses an empty done-list only in autonomous mode", () => {
@@ -71,7 +71,7 @@ test("every mode that ends in a runnable prompt carries the run-mode question", 
   ];
   for (const prompt of cases) {
     const ctx = buildOutput(prompt, {}, "run-x").hookSpecificOutput.additionalContext;
-    assert.match(ctx, /Run mode \(only after the user picks Run it now/, `missing run mode for: ${prompt}`);
+    assert.match(ctx, /Run mode \(required: after the user picks Run it now/, `missing run mode for: ${prompt}`);
   }
 });
 
@@ -106,9 +106,9 @@ test("typing /reprompt with no text shows a visible hint, not only model context
 });
 
 test("gated and step runs stop with done once every item passes (no endless loop)", () => {
-  assert.equal(loopStep("gated", ["x"], { x: true }, "write code").status, "done");
-  assert.equal(loopStep("step", ["x"], { x: true }, "write code").status, "done");
-  assert.equal(decide({ mode: "gated", doneList: ["x"], results: { x: true }, action: "write code" }).decision, "stop");
+  assert.equal(loopStep("gated", ["x"], { x: true }, "write code", { x: "found 12 postings" }).status, "done");
+  assert.equal(loopStep("step", ["x"], { x: true }, "write code", { x: "found 12 postings" }).status, "done");
+  assert.equal(decide({ mode: "gated", doneList: ["x"], results: { x: true }, evidence: { x: "found 12 postings" }, action: "write code" }).decision, "stop");
 });
 
 test("a blocked request is held, never reported as run", () => {
@@ -139,13 +139,14 @@ test("progress saved in a state file survives across separate calls", () => {
   const statePath = path.join(dir, "state", "run.json");
   const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
   const base = { mode: "autonomous", doneList: ["site builds", "tests pass"], statePath };
-  const first = JSON.parse(call({ ...base, results: { "site builds": true }, action: "write page" }).stdout);
+  const first = JSON.parse(call({ ...base, results: { "site builds": true }, evidence: { "site builds": "home page checked" }, action: "write page" }).stdout);
   assert.equal(first.status, "continue");
   // A later call, after a context reset, sends only the new result.
-  const second = JSON.parse(call({ ...base, results: { "tests pass": true }, action: "final check" }).stdout);
+  const second = JSON.parse(call({ ...base, results: { "tests pass": true }, evidence: { "tests pass": "npm test: 25 pass" }, action: "final check" }).stdout);
   assert.equal(second.status, "done", "the earlier result must still count");
   const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
   assert.deepEqual(saved.results, { "site builds": true, "tests pass": true });
+  assert.equal(saved.evidence["tests pass"], "npm test: 25 pass");
   assert.equal(fs.statSync(statePath).mode & 0o777, 0o600);
 });
 
@@ -200,4 +201,52 @@ test("the run-mode choices and Run it now say in plain words what they do", () =
   assert.match(skill, /in plain words: check with me before anything public, deleted or paid/);
   assert.match(skill, /in plain words: one step at a time, you drive/);
   assert.match(skill, /paste the prompt into any AI tool/);
+});
+
+test("a done-item marked true with no evidence stays pending, and the reason says why", () => {
+  const out = decide({ mode: "autonomous", doneList: ["25 postings"], results: { "25 postings": true }, action: "write page" });
+  assert.equal(out.status, "continue");
+  assert.match(out.reason, /no evidence yet for: 25 postings/);
+});
+
+test("blank evidence does not prove a done-item", () => {
+  const out = decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "   " }, action: "write page" });
+  assert.equal(out.status, "continue");
+});
+
+test("evidence must be an object of strings, else the request is refused", () => {
+  assert.equal(runCli(JSON.stringify({ mode: "step", evidence: [] })).status, 2);
+  assert.equal(runCli(JSON.stringify({ mode: "step", evidence: { x: 3 } })).status, 2);
+  assert.match(runCli(JSON.stringify({ mode: "step", evidence: { x: 3 } })).stderr, /each evidence value must be a string/);
+});
+
+test("evidence saved in a state file is kept across separate calls", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-evidence-"));
+  const statePath = path.join(dir, "run", "progress.json");
+  const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
+  const base = { mode: "autonomous", doneList: ["25 postings", "25 profiles"], statePath };
+  call({ ...base, results: { "25 postings": true }, evidence: { "25 postings": "25 links checked" }, action: "collect postings" });
+  const second = JSON.parse(call({ ...base, results: { "25 profiles": true }, evidence: { "25 profiles": "25 profile URLs" }, action: "collect profiles" }).stdout);
+  assert.equal(second.status, "done");
+  const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
+  assert.equal(saved.evidence["25 postings"], "25 links checked");
+});
+
+test("the skill makes the run-mode question and the run check required, and asks for evidence", () => {
+  const skill = fs.readFileSync(path.join(__dirname, "..", "SKILL.md"), "utf8");
+  assert.match(skill, /This step is required: until the user answers the form, make no tool call of any kind/);
+  assert.match(skill, /The run check is required/);
+  assert.match(skill, /`evidence`/);
+});
+
+test("a check command decides the item: exit 0 passes it, a failing check beats the model's own true", () => {
+  const passing = JSON.parse(runCli(JSON.stringify({ mode: "autonomous", doneList: ["file"], results: {}, checks: { file: 'node -e "process.exit(0)"' }, action: "final" })).stdout);
+  assert.equal(passing.status, "done");
+  const failing = JSON.parse(runCli(JSON.stringify({ mode: "autonomous", doneList: ["links"], results: { links: true }, evidence: { links: "made up" }, checks: { links: 'node -e "process.exit(1)"' }, action: "final" })).stdout);
+  assert.equal(failing.status, "continue");
+});
+
+test("checks must be a map of non-empty command strings, else the request is refused", () => {
+  assert.equal(runCli(JSON.stringify({ mode: "step", checks: [] })).status, 2);
+  assert.equal(runCli(JSON.stringify({ mode: "step", checks: { x: "  " } })).status, 2);
 });

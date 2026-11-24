@@ -41,15 +41,21 @@ test("plugin manifest matches package metadata and marketplace version", () => {
 
 test("plugin registers the /reprompt hook plus the conversation capture, and leaves the ambient gate off", () => {
   const hooksJson = readJson("plugin/hooks/hooks.json");
-  assert.deepEqual(Object.keys(hooksJson.hooks), ["UserPromptSubmit", "Stop", "SessionEnd"]);
+  assert.deepEqual(Object.keys(hooksJson.hooks), ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"]);
+  assert.match(hooksJson.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command)).join(" "), /run-guard\.js/);
   const commands = hooksJson.hooks.UserPromptSubmit.flatMap((entry) => entry.hooks.map((hook) => hook.command));
-  assert.equal(commands.length, 1);
+  assert.equal(commands.length, 2);
   assert.match(commands[0], /reprompt-hook\.js/);
+  assert.match(commands[1], /run-guard\.js/);
   assert.doesNotMatch(commands[0], /prompt-gate\.js/);
+  // The run guard enforces the run-mode choice: it sees every tool call and the handoff answers.
+  const guard = (event) => hooksJson.hooks[event].flatMap((entry) => entry.hooks.map((hook) => hook.command));
+  assert.deepEqual(guard("PreToolUse"), [commands[1]]);
+  assert.deepEqual(guard("PostToolUse"), [commands[1]]);
+  assert.equal(hooksJson.hooks.PostToolUse[0].matcher, "AskUserQuestion|Bash");
   for (const event of ["Stop", "SessionEnd"]) {
     const cmds = hooksJson.hooks[event].flatMap((entry) => entry.hooks.map((hook) => hook.command));
-    assert.deepEqual(cmds.length, 1);
-    assert.match(cmds[0], /reprompt-capture\.js" --hook$/);
+    assert.ok(cmds.some((c) => /reprompt-capture\.js" --hook$/.test(c)), `${event} must keep the capture`);
   }
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-capture.js")));
   assert.ok(fs.existsSync(path.join(pluginRoot, "skills/reprompter/scripts/reprompt-hook.js")));

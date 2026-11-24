@@ -33,16 +33,26 @@ function decideAction(mode, action) {
 
 // The loop stops when every done-list item passes, or when a gated action
 // comes up in gated mode. Pure check, used by the skill text and tests.
-function loopStep(mode, doneList, results, action) {
+// A done-item passes only when it is marked true AND has written evidence
+// (for example the counts and source links it was checked against). A bare
+// "true" is not enough: without evidence the item stays pending.
+function hasEvidence(evidence, item) {
+  return !!evidence && typeof evidence[item] === "string" && evidence[item].trim().length > 0;
+}
+
+function loopStep(mode, doneList, results, action, evidence = {}) {
   if (decideAction(mode, action) === "ask") return { status: "ask", reason: gatedHits(action).join(", ") };
   // An empty done-list would pass at once and stop the loop before any work: refuse it.
   if (mode === "autonomous" && (!Array.isArray(doneList) || doneList.length === 0)) {
     return { status: "blocked", reason: "autonomous mode needs a non-empty done-list" };
   }
-  const pending = doneList.filter((item) => results[item] !== true);
+  const passed = (item) => results[item] === true && hasEvidence(evidence, item);
+  const pending = doneList.filter((item) => !passed(item));
+  const unproven = doneList.filter((item) => results[item] === true && !hasEvidence(evidence, item));
   // Every mode stops once the list passes, so gated and step runs never loop forever.
   if (doneList.length > 0 && pending.length === 0) return { status: "done", reason: "all done-list items pass" };
-  return { status: "continue", reason: pending.length ? `${pending.length} item(s) pending` : "" };
+  const why = unproven.length ? `no evidence yet for: ${unproven.join("; ")}` : "";
+  return { status: "continue", reason: pending.length ? `${pending.length} item(s) pending${why ? `, ${why}` : ""}` : "" };
 }
 
 function runModeContextLine() {
@@ -50,7 +60,7 @@ function runModeContextLine() {
   const modes = RUN_MODES.map((m, i) => `(${String.fromCharCode(97 + i)}) ${m.label}`).join(", ");
   // The absolute path is given here so the model never has to search for the command.
   const runCheck = path.join(__dirname, "run-loop.js");
-  return `Run mode (only after the user picks Run it now: ask once with AskUserQuestion, before any build starts): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}. Run check (call before each action in a chosen run): node "${runCheck}" with JSON on stdin: mode, doneList (the items under "How to check it works"), results, action, statePath (.reprompt/runs/<run id>/progress.json) and runId (the run id from the hook context, so the chosen mode is logged).`;
+  return `Run mode (required: after the user picks Run it now, ask this with AskUserQuestion before any tool call, file write or build; no other tool may run first): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}. Run check (required: call it before the first action and before every action in a chosen run): node "${runCheck}" with JSON on stdin: mode, doneList (the items under "How to check it works"), results (item to true or false), evidence (item to the counts and source links that prove it; a true with no evidence does not count), checks (item to a shell command that proves it; exit 0 passes, and it overrides your own answer), action, statePath (.reprompt/runs/<run id>/progress.json) and runId (the run id from the hook context, so the chosen mode is logged).`;
 }
 
-module.exports = { RUN_MODES, GATED_ACTIONS, gatedHits, decideAction, loopStep, runModeContextLine };
+module.exports = { RUN_MODES, GATED_ACTIONS, gatedHits, decideAction, loopStep, hasEvidence, runModeContextLine };

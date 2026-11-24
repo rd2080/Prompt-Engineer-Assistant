@@ -31,7 +31,9 @@ test("gated mode asks before a gated action, autonomous runs it", () => {
 test("loop continues until the done-list passes, then stops", () => {
   const done = ["home page", "tests"];
   assert.deepEqual(loopStep("autonomous", done, { "home page": true }, "write code").status, "continue");
-  assert.equal(loopStep("autonomous", done, { "home page": true, tests: true }, "write code").status, "done");
+  assert.equal(loopStep("autonomous", done, { "home page": true, tests: true }, "write code").status, "continue");
+  const proven = { "home page": "3 pages checked", tests: "npm test: 25 pass" };
+  assert.equal(loopStep("autonomous", done, { "home page": true, tests: true }, "write code", proven).status, "done");
 });
 
 test("loop stops and asks on a gated action in gated mode", () => {
@@ -60,7 +62,7 @@ test("the run-check line gives the absolute run-loop path and the done-list sour
 test("hook context carries the run-mode question on every /reprompt prompt", () => {
   const { buildOutput } = require("./reprompt-hook");
   const ctx = buildOutput("/reprompt write a poem about autumn", {}, "r9").hookSpecificOutput.additionalContext;
-  assert.match(ctx, /Run mode \(only after the user picks Run it now/);
+  assert.match(ctx, /Run mode \(required: after the user picks Run it now/);
   assert.ok(!/Example search/.test(ctx));
 });
 
@@ -68,7 +70,7 @@ test("hook context adds the example search for few-shot problems", () => {
   const { buildOutput } = require("./reprompt-hook");
   const ctx = buildOutput("/reprompt classify each food log entry as healthy or not", {}, "r10").hookSpecificOutput.additionalContext;
   assert.match(ctx, /Example search/);
-  assert.match(ctx, /Run mode \(only after the user picks Run it now/);
+  assert.match(ctx, /Run mode \(required: after the user picks Run it now/);
 });
 
 test("SKILL.md protocol carries the run-mode question and the example search step", () => {
@@ -117,7 +119,7 @@ test("hook runs as a child process from a JSON payload, as Claude Code calls it"
   };
   const plain = run("/reprompt build a portfolio website");
   assert.match(plain, /RE-PROMPT PROTOCOL START/);
-  assert.match(plain, /Run mode \(only after the user picks Run it now/);
+  assert.match(plain, /Run mode \(required: after the user picks Run it now/);
   assert.doesNotMatch(plain, /Example search/);
   const few = run("/reprompt classify each food log entry as healthy or not");
   assert.match(few, /Example search/);

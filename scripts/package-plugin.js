@@ -133,6 +133,9 @@ function main() {
   // (questions, answers, choices, follow-ups); they do nothing in sessions
   // without a /reprompt run and never print anything.
   const capture = 'node "${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/reprompt-capture.js" --hook';
+  // The run guard enforces the run-mode choice in code: it starts a run when
+  // "Run it now" is picked, records the mode, and denies build tools until then.
+  const guard = 'node "${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/run-guard.js"';
   writeJson(path.join(PLUGIN_DIR, "hooks", "hooks.json"), {
     hooks: {
       UserPromptSubmit: [
@@ -142,10 +145,13 @@ function main() {
               type: "command",
               command: 'node "${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/reprompt-hook.js"',
             },
+            { type: "command", command: guard },
           ],
         },
       ],
-      Stop: [{ hooks: [{ type: "command", command: capture }] }],
+      PreToolUse: [{ hooks: [{ type: "command", command: guard }] }],
+      PostToolUse: [{ matcher: "AskUserQuestion|Bash", hooks: [{ type: "command", command: guard }] }],
+      Stop: [{ hooks: [{ type: "command", command: capture }] }, { hooks: [{ type: "command", command: guard }] }],
       SessionEnd: [{ hooks: [{ type: "command", command: capture }] }],
     },
   });

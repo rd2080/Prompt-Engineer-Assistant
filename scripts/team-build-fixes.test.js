@@ -51,5 +51,5 @@ test("the reference templates write to the project, not to /tmp", () => {
 
 test("the hook still returns the run-mode line for team mode", () => {
   const ctx = buildOutput("/reprompt --team build a blog with three agents", {}, "r6").hookSpecificOutput.additionalContext;
-  assert.match(ctx, /Run mode \(only after the user picks Run it now/);
+  assert.match(ctx, /Run mode \(required: after the user picks Run it now/);
 });
