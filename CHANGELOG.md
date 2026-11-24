@@ -7,6 +7,15 @@ All notable changes to the /reprompt plugin are listed here, newest first.
 ### Fixed
 - Remembered project facts are no longer lost when two runs save at the same time. Saves and forgets take a lock, and the memory file is written through a temp file and renamed, so it is never half-written. A stale lock (older than 2 seconds) is removed. In a test of 5 rounds of 12 parallel saves, the unlocked version lost 24 facts and the locked version lost none.
 
+## 14.5.0 - 2026-11-24
+
+### Added
+- Run modes are enforced in code, through plugin hooks (`scripts/run-guard.js`). After "Run it now", build tools are blocked until a mode is chosen.
+- Ask before critical actions: a gated action (push to main, delete, prod, paid install) is denied, and a finished run waits for the user's "Is this finished?" yes.
+- Autonomous loop: an unfinished run cannot stop; it is sent back to work with the last check's reason. A safety cap of 100 forced continues.
+- Done-list items are decided by evidence and by check commands: an item with a check command passes only when the command exits 0, and a bare "true" with no evidence stays pending.
+- The run record in `.reprompt/` is locked against writes during a run.
+
 ## 14.4.1 - 2026-11-17
 
 ### Changed
