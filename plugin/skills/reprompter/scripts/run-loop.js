@@ -18,7 +18,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { RUN_MODES, decideAction, gatedHits, loopStep, CHECK_PASSED_PREFIX } = require("./run-mode");
 const { appendEvent } = require("./reprompt-log");
-const { updateMarker } = require("./run-guard");
+const { updateMarker, readMarker, findRunDir } = require("./run-guard");
 
 function parseRequest(raw) {
   let req;
@@ -64,16 +64,27 @@ function parseRequest(raw) {
 
 // Runs each done-item's check command in the project folder. Exit 0 passes the item;
 // the output is not trusted as evidence, only the exit code and the command text are kept.
+// A command that tests nothing (true, :, exit 0, a bare echo) never proves a done-item.
+const TRIVIAL_CHECK = /^\s*(true|:|exit\s+0|echo\b[^|&;<>]*)\s*$/;
+
 function runChecks(checks) {
   const results = {};
   const evidence = {};
+  const exits = {};
   for (const [item, cmd] of Object.entries(checks)) {
+    if (TRIVIAL_CHECK.test(cmd)) {
+      results[item] = false;
+      evidence[item] = `check refused: the command tests nothing: ${cmd}`;
+      exits[item] = "refused";
+      continue;
+    }
     const r = spawnSync("/bin/sh", ["-c", cmd], { cwd: process.cwd(), timeout: 120000, encoding: "utf8", stdio: "ignore" });
     const passed = r.status === 0;
     results[item] = passed;
-    evidence[item] = passed ? `${CHECK_PASSED_PREFIX}${cmd}` : `check failed (exit ${r.status === null ? "timeout" : r.status}): ${cmd}`;
+    exits[item] = r.status === null ? "timeout" : r.status;
+    evidence[item] = passed ? `${CHECK_PASSED_PREFIX}${cmd}` : `check failed (exit ${exits[item]}): ${cmd}`;
   }
-  return { results, evidence };
+  return { results, evidence, exits };
 }
 
 // Results and evidence saved by earlier calls. A missing or unreadable file means none.
@@ -125,36 +136,50 @@ function main() {
     process.stderr.write(`run-loop: ${req.error}\n`);
     process.exit(2);
   }
+  // Saved progress keeps only what the run check proved (its own check result), so an
+  // item claimed by Claude alone must be proved again in each call.
+  let checkExits = {};
   if (req.statePath) {
     const saved = loadState(req.statePath);
-    req.results = { ...saved.results, ...req.results };
-    req.evidence = { ...saved.evidence, ...req.evidence };
+    const proven = (k) => typeof saved.evidence[k] === "string" && saved.evidence[k].startsWith(CHECK_PASSED_PREFIX);
+    const keep = Object.keys(saved.results).filter(proven);
+    req.results = { ...Object.fromEntries(keep.map((k) => [k, saved.results[k]])), ...req.results };
+    req.evidence = { ...Object.fromEntries(keep.map((k) => [k, saved.evidence[k]])), ...req.evidence };
   }
   if (Object.keys(req.checks).length) {
     const checked = runChecks(req.checks);
     req.results = { ...req.results, ...checked.results };
     req.evidence = { ...req.evidence, ...checked.evidence };
+    checkExits = checked.exits;
   }
   const out = decide(req);
+  // The run is the open one in this folder or a parent (the run check may run from a subfolder).
+  const runDir = findRunDir(process.cwd());
+  const doneCount = Object.values(req.results).filter((v) => v === true).length;
   // Let an active run know where it stands, so the Stop hook can say what is left.
   try {
-    updateMarker(process.cwd(), { lastReason: out.reason, lastStatus: out.status });
+    const before = readMarker(runDir);
+    if (before) {
+      updateMarker(runDir, { lastReason: out.reason, lastStatus: out.status, doneCount });
+    }
   } catch {
     /* no run marker, or it cannot be written: the run check still answers */
   }
   // Every check is logged, with or without a run id, so a run can be read back later.
+  const marker = readMarker(runDir);
   try {
     appendEvent({
       type: "guard",
       event: "run-check",
-      cwd: process.cwd(),
+      cwd: runDir,
+      runId: (marker && marker.runId) || req.runId || null,
       mode: req.mode,
       status: out.status,
       decision: out.decision,
-      doneCount: Object.values(req.results).filter((v) => v === true).length,
+      doneCount,
       doneListSize: req.doneList.length,
+      checkExits,
       reason: String(out.reason).slice(0, 300),
-      runId: req.runId || null,
       statePath: req.statePath || null,
     });
   } catch {

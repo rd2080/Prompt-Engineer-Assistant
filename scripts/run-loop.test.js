@@ -139,14 +139,14 @@ test("progress saved in a state file survives across separate calls", () => {
   const statePath = path.join(dir, "state", "run.json");
   const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
   const base = { mode: "autonomous", doneList: ["site builds", "tests pass"], statePath };
-  const first = JSON.parse(call({ ...base, results: { "site builds": true }, evidence: { "site builds": "home page checked: 1 page, 200 OK" }, action: "write page" }).stdout);
+  const first = JSON.parse(call({ ...base, results: { "site builds": true }, checks: { "site builds": "node --version" }, action: "write page" }).stdout);
   assert.equal(first.status, "continue");
-  // A later call, after a context reset, sends only the new result.
-  const second = JSON.parse(call({ ...base, results: { "tests pass": true }, evidence: { "tests pass": "npm test: 25 pass" }, action: "final check" }).stdout);
-  assert.equal(second.status, "done", "the earlier result must still count");
+  // A later call, after a context reset, sends only the new check.
+  const second = JSON.parse(call({ ...base, results: { "tests pass": true }, checks: { "tests pass": "node --version" }, action: "final check" }).stdout);
+  assert.equal(second.status, "done", "the earlier check-proven result must still count");
   const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
   assert.deepEqual(saved.results, { "site builds": true, "tests pass": true });
-  assert.equal(saved.evidence["tests pass"], "npm test: 25 pass");
+  assert.match(saved.evidence["tests pass"], /^check passed \(run check\): node --version/);
   assert.equal(fs.statSync(statePath).mode & 0o777, 0o600);
 });
 
@@ -222,16 +222,26 @@ test("evidence must be an object of strings, else the request is refused", () =>
   assert.match(runCli(JSON.stringify({ mode: "step", evidence: { x: 3 } })).stderr, /each evidence value must be a string/);
 });
 
-test("evidence saved in a state file is kept across separate calls", () => {
+test("check-proven evidence is kept across separate calls", () => {
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-evidence-"));
   const statePath = path.join(dir, "run", "progress.json");
   const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
   const base = { mode: "autonomous", doneList: ["25 postings", "25 profiles"], statePath };
-  call({ ...base, results: { "25 postings": true }, evidence: { "25 postings": "25 links checked" }, action: "collect postings" });
-  const second = JSON.parse(call({ ...base, results: { "25 profiles": true }, evidence: { "25 profiles": "25 profile URLs" }, action: "collect profiles" }).stdout);
+  call({ ...base, results: { "25 postings": true }, checks: { "25 postings": "node --version" }, action: "collect postings" });
+  const second = JSON.parse(call({ ...base, results: { "25 profiles": true }, checks: { "25 profiles": "node --version" }, action: "collect profiles" }).stdout);
   assert.equal(second.status, "done");
   const saved = JSON.parse(fs.readFileSync(statePath, "utf8"));
-  assert.equal(saved.evidence["25 postings"], "25 links checked");
+  assert.match(saved.evidence["25 postings"], /^check passed/);
+});
+
+test("a claim Claude makes alone is not carried into a later call", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-claim-"));
+  const statePath = path.join(dir, "progress.json");
+  const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
+  const base = { mode: "autonomous", doneList: ["25 postings", "25 profiles"], statePath };
+  call({ ...base, results: { "25 postings": true }, evidence: { "25 postings": "25 links checked" }, action: "collect postings" });
+  const second = JSON.parse(call({ ...base, results: { "25 profiles": true }, checks: { "25 profiles": "node --version" }, action: "collect profiles" }).stdout);
+  assert.equal(second.status, "continue", "the unproved claim must be proved again");
 });
 
 test("the skill makes the run-mode question and the run check required, and asks for evidence", () => {
@@ -269,10 +279,16 @@ test("fresh evidence that names a count or a command proves a done-item", () => 
   assert.equal(decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "check passed: npm test" }, action: "write page" }).status, "done");
 });
 
-test("a check command that exits 0 proves its done-item, even with a short command", () => {
-  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-check-"));
-  const r = runCli(JSON.stringify({ mode: "step", doneList: ["probe"], results: { probe: true }, checks: { probe: "true" }, action: "probe" }), { cwd: dir });
+test("a check command that exits 0 proves its done-item", () => {
+  const r = runCli(JSON.stringify({ mode: "step", doneList: ["probe"], results: { probe: true }, checks: { probe: "node --version" }, action: "probe" }));
   assert.equal(JSON.parse(r.stdout).status, "done");
+});
+
+test("a trivial check command (true) is refused and does not prove the item", () => {
+  const r = runCli(JSON.stringify({ mode: "step", doneList: ["probe"], results: { probe: true }, checks: { probe: "true" }, action: "probe" }));
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.status, "continue");
+  assert.match(out.reason, /1 item\(s\) pending/);
 });
 
 test("evidence Claude writes itself does not get the run check's trusted wording", () => {

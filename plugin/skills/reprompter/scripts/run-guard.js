@@ -13,23 +13,47 @@
 //   Stop: an autonomous run that is not finished (or a gated run waiting for the user's
 //     "Is this finished?" answer) is not allowed to end: the model is told to carry on.
 //     Ends only when the run is done, the user interrupts, or the safety cap is reached.
-//   UserPromptSubmit: a new user message clears any marker.
+//   UserPromptSubmit: a message does NOT end a running run (an answer to a question
+//     mid-run lets the run carry on). Only a message starting "cancel run" or "stop run"
+//     ends it. Any message gives the run a fresh stall budget.
+//   Stall: if the run check's progress has not moved for STALL_LIMIT blocks, Stop is
+//     allowed (logged as "stalled"); the run stays open for the next user message.
 // The marker lives at <project>/.reprompt/active-run.json. Exit 0 always; a deny is
 // printed as hook JSON. Unreadable input is ignored (no run), never blocks a tool.
 
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 const { gatedHits } = require("./run-mode");
 const { appendEvent } = require("./reprompt-log");
 
+// Set from the hook input, so every event can say which session it came from.
+let SESSION = "";
+
 // Every guard decision goes into the run log, so a stuck run can be read back afterwards.
-// Logging never blocks or changes a decision.
+// Logging never blocks or changes a decision. Each event carries the run id of the open run.
 function logGuard(cwd, event) {
   try {
-    appendEvent({ type: "guard", cwd: cwd || "", ...event });
+    const marker = readMarker(cwd);
+    appendEvent({ type: "guard", cwd: cwd || "", runId: marker ? marker.runId || null : null, sessionId: SESSION || null, ...event });
   } catch {
     /* logging is best effort */
   }
+}
+
+// The run check may be called from a subfolder: find the folder that holds the open run.
+function findRunDir(start) {
+  let dir = path.resolve(start || process.cwd());
+  for (;;) {
+    if (fs.existsSync(markerPath(dir))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return path.resolve(start || process.cwd());
+    dir = parent;
+  }
+}
+
+function newRunId() {
+  return crypto.randomUUID().slice(0, 8);
 }
 
 const head = (s, n) => String(s || "").slice(0, n);
@@ -53,6 +77,11 @@ const PLUGIN_BASH = /^\s*node\s+"?[^"\s;&|`$()]*(reprompt-[a-z-]+|run-loop|run-m
 // Safety valve: after this many forced continues the run may stop, so a stuck run
 // cannot spend tokens forever. The user can always interrupt sooner.
 const MAX_STOP_BLOCKS = 100;
+// Blocks with no new progress before Stop is allowed. Kept below the harness limit of 9,
+// so the harness never overrides the guard.
+const STALL_LIMIT = 5;
+// A message that starts with "cancel run" or "stop run" ends the run.
+const CANCEL_RUN = /^\s*(cancel|stop)\s+(the\s+)?run\b/i;
 
 function markerPath(cwd) {
   return path.join(cwd || process.cwd(), ".reprompt", "active-run.json");
@@ -86,12 +115,13 @@ function updateMarker(cwd, patch) {
 
 function clearMarker(cwd, reason) {
   const before = readMarker(cwd);
+  // Log first: the event carries the run id, which is read from the marker.
+  if (before) logGuard(cwd, { event: "marker-cleared", from: before.state, mode: before.mode || null, reason });
   try {
     fs.rmSync(markerPath(cwd), { force: true });
   } catch {
     /* nothing to clear */
   }
-  if (before) logGuard(cwd, { event: "marker-cleared", from: before.state, mode: before.mode || null, reason });
 }
 
 // The text of the question asked by an AskUserQuestion call.
@@ -114,7 +144,7 @@ function onAskAnswered(input) {
   const q = questionText(input.tool_input);
   const answer = answerText(input.tool_response);
   if (q.includes(HANDOFF_QUESTION) && answer.includes(RUN_IT_NOW)) {
-    writeMarker(input.cwd, { state: "awaiting-mode", mode: null });
+    writeMarker(input.cwd, { state: "awaiting-mode", mode: null, runId: newRunId() });
     return;
   }
   if (q.includes(FINISHED_QUESTION)) {
@@ -128,7 +158,7 @@ function onAskAnswered(input) {
     const chosen = MODE_LABELS.find((m) => answer.includes(m.label));
     const marker = readMarker(input.cwd);
     if (chosen && marker && marker.state === "awaiting-mode") {
-      writeMarker(input.cwd, { state: "running", mode: chosen.id });
+      writeMarker(input.cwd, { state: "running", mode: chosen.id, runId: marker.runId || newRunId() });
     }
   }
 }
@@ -217,6 +247,17 @@ function preToolDecision(input) {
   return null;
 }
 
+// The run's progress, as the run check reports it. A block counts as "no progress"
+// while this key stays the same.
+function progressKey(marker) {
+  return `${marker.doneCount || 0}|${marker.lastStatus || ""}`;
+}
+
+// True when STALL_LIMIT blocks have passed with no new progress.
+function isStalled(marker) {
+  return marker.progressKey === progressKey(marker) && (Number(marker.stallBlocks) || 0) >= STALL_LIMIT;
+}
+
 // Stop: returns a block decision while the run must carry on, otherwise nothing.
 function stopDecision(input) {
   const marker = readMarker(input.cwd);
@@ -226,7 +267,10 @@ function stopDecision(input) {
   if (!autonomousOpen && !awaitingConfirm) return null;
   const blocks = Number(marker.stopBlocks) || 0;
   if (blocks >= MAX_STOP_BLOCKS) return null;
-  updateMarker(input.cwd, { stopBlocks: blocks + 1 });
+  if (isStalled(marker)) return null;
+  const key = progressKey(marker);
+  const stall = marker.progressKey === key ? (Number(marker.stallBlocks) || 0) : 0;
+  updateMarker(input.cwd, { stopBlocks: blocks + 1, stallBlocks: stall + 1, progressKey: key });
   const reason = awaitingConfirm
     ? 'The loop says the work is done. Ask the user with AskUserQuestion: "Is this finished?" (choices "Yes, it is finished" and "No, keep going").'
     : `The run is not finished, so keep building. Do the next step of the done-list, then call the run check (run-loop.js). Last check said: ${marker.lastReason || "not checked yet"}.`;
@@ -238,10 +282,12 @@ function stopAllowReason(marker) {
   if (!marker) return "no run marker";
   if (marker.state !== "running" && marker.state !== "awaiting-confirm") return `marker state ${marker.state}`;
   if (marker.mode !== "autonomous" && marker.state === "running") return `mode ${marker.mode}`;
+  if (isStalled(marker)) return `stalled: ${STALL_LIMIT} blocks with no new progress; last check: ${marker.lastReason || "none"}`;
   return "safety cap reached";
 }
 
 function handle(input) {
+  SESSION = input.session_id || SESSION;
   switch (input.hook_event_name) {
     case "Stop": {
       const before = readMarker(input.cwd);
@@ -254,8 +300,9 @@ function handle(input) {
         markerMode: before ? before.mode || null : null,
         lastStatus: before ? before.lastStatus || null : null,
         doneCount: before ? before.doneCount || 0 : null,
-        blockedAt: before ? before.blockedAt || null : null,
         stopBlocks: before ? Number(before.stopBlocks) || 0 : null,
+        stallBlocks: before ? Number(before.stallBlocks) || 0 : null,
+        progressKey: before ? progressKey(before) : null,
         allowReason: d ? null : stopAllowReason(before),
       });
       return d ? JSON.stringify(d) : "";
@@ -277,9 +324,20 @@ function handle(input) {
       if (input.tool_name === "AskUserQuestion") onAskAnswered(input);
       if (input.tool_name === "Bash") onBashDone(input);
       return "";
-    case "UserPromptSubmit":
-      clearMarker(input.cwd, "new user message");
+    case "UserPromptSubmit": {
+      const prompt = typeof input.prompt === "string" ? input.prompt : "";
+      const marker = readMarker(input.cwd);
+      if (marker && CANCEL_RUN.test(prompt)) {
+        clearMarker(input.cwd, "user cancelled the run");
+        return "";
+      }
+      if (marker) {
+        // A message does not end the run; it gives the run a fresh stall budget.
+        updateMarker(input.cwd, { stallBlocks: 0 });
+        logGuard(input.cwd, { event: "user-message", markerState: marker.state, promptHead: head(prompt, 200) });
+      }
       return "";
+    }
     default:
       return "";
   }
@@ -299,4 +357,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { handle, preToolDecision, stopDecision, readMarker, updateMarker, markerPath, PLUGIN_BASH, MAX_STOP_BLOCKS };
+module.exports = { handle, preToolDecision, stopDecision, readMarker, updateMarker, markerPath, findRunDir, PLUGIN_BASH, MAX_STOP_BLOCKS, STALL_LIMIT };

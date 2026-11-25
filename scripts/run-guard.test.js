@@ -96,11 +96,39 @@ test("a done answer from run-loop ends the run and frees the tools", () => {
   assert.equal(pre(cwd, "Write", { file_path: "a", content: "b" }), "");
 });
 
-test("a new user message clears the run", () => {
+test("a message during a running run does not end it (an answer lets the run carry on)", () => {
   const cwd = project();
   ask(cwd, "What next?", "Run it now");
-  handle({ hook_event_name: "UserPromptSubmit", cwd, prompt: "something else" });
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  handle({ hook_event_name: "UserPromptSubmit", cwd, prompt: "Yes, use the staging database" });
+  assert.equal(readMarker(cwd).state, "running");
+});
+
+test("'cancel run' ends a running run", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  handle({ hook_event_name: "UserPromptSubmit", cwd, prompt: "cancel the run" });
   assert.equal(readMarker(cwd), null);
+});
+
+test("a message resets the stall budget, so a new turn gets fresh blocks", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  require("./run-guard").updateMarker(cwd, { stallBlocks: 4, progressKey: "0|continue" });
+  handle({ hook_event_name: "UserPromptSubmit", cwd, prompt: "thanks" });
+  assert.equal(readMarker(cwd).stallBlocks, 0);
+});
+
+test("after the stall limit with no progress, Stop is allowed and the reason says why", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  const { STALL_LIMIT } = require("./run-guard");
+  for (let i = 0; i < STALL_LIMIT; i++) handle({ hook_event_name: "Stop", cwd, stop_hook_active: i > 0 });
+  assert.equal(handle({ hook_event_name: "Stop", cwd, stop_hook_active: true }), "");
+  assert.equal(readMarker(cwd).state, "running", "the run stays open");
 });
 
 test("an unreadable marker does not block tools", () => {
@@ -240,4 +268,56 @@ test("a done from the run check clears the run even when Claude Code wraps the B
     tool_response: { stdout: '{"decision":"stop","status":"done","reason":"all done-list items pass","gated":[]}', stderr: "", interrupted: false },
   });
   assert.equal(readMarker(cwd), null);
+});
+
+test("the run check finds the open run in a parent folder when it is called from a subfolder", () => {
+  const { findRunDir } = require("./run-guard");
+  const top = project();
+  fs.mkdirSync(path.dirname(markerPath(top)), { recursive: true });
+  fs.writeFileSync(markerPath(top), JSON.stringify({ state: "running", mode: "autonomous" }));
+  const deep = path.join(top, "a", "b");
+  fs.mkdirSync(deep, { recursive: true });
+  assert.equal(findRunDir(deep), top);
+});
+
+test("the plugin copies of the run scripts match the scripts folder", () => {
+  const root = path.join(__dirname, "..", "plugin", "skills", "reprompter", "scripts");
+  for (const f of ["run-guard.js", "run-loop.js", "run-mode.js", "reprompt-log.js"]) {
+    assert.equal(fs.readFileSync(path.join(root, f), "utf8"), fs.readFileSync(path.join(__dirname, f), "utf8"), f);
+  }
+});
+
+test("a run gets a run id when it starts, and guard events carry it", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  const runId = readMarker(cwd).runId;
+  assert.match(runId, /^[0-9a-f]{8}$/);
+  const log = path.join(cwd, "log.jsonl");
+  process.env.REPROMPT_LOG_PATH = log;
+  try {
+    handle({ hook_event_name: "Stop", cwd, session_id: "sess-1" });
+  } finally {
+    delete process.env.REPROMPT_LOG_PATH;
+  }
+  const lines = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
+  assert.ok(lines.length >= 1, "a stop event is logged");
+  assert.equal(lines[lines.length - 1].runId, runId);
+  assert.equal(lines[lines.length - 1].sessionId, "sess-1");
+});
+
+test("the cleared-run event still carries the run id of the run it closed", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  const runId = readMarker(cwd).runId;
+  const log = path.join(cwd, "log.jsonl");
+  process.env.REPROMPT_LOG_PATH = log;
+  try {
+    handle({ hook_event_name: "UserPromptSubmit", cwd, prompt: "cancel run" });
+  } finally {
+    delete process.env.REPROMPT_LOG_PATH;
+  }
+  const cleared = fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)).find((e) => e.event === "marker-cleared");
+  assert.equal(cleared.runId, runId);
 });
