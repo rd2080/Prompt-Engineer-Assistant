@@ -142,6 +142,24 @@ function main() {
   } catch {
     /* no run marker, or it cannot be written: the run check still answers */
   }
+  // Every check is logged, with or without a run id, so a run can be read back later.
+  try {
+    appendEvent({
+      type: "guard",
+      event: "run-check",
+      cwd: process.cwd(),
+      mode: req.mode,
+      status: out.status,
+      decision: out.decision,
+      doneCount: Object.values(req.results).filter((v) => v === true).length,
+      doneListSize: req.doneList.length,
+      reason: String(out.reason).slice(0, 300),
+      runId: req.runId || null,
+      statePath: req.statePath || null,
+    });
+  } catch {
+    /* logging never blocks a run */
+  }
   // Record the chosen mode in the run log, so it does not depend on the model remembering to.
   if (req.runId) {
     try {

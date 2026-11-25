@@ -20,6 +20,19 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { gatedHits } = require("./run-mode");
+const { appendEvent } = require("./reprompt-log");
+
+// Every guard decision goes into the run log, so a stuck run can be read back afterwards.
+// Logging never blocks or changes a decision.
+function logGuard(cwd, event) {
+  try {
+    appendEvent({ type: "guard", cwd: cwd || "", ...event });
+  } catch {
+    /* logging is best effort */
+  }
+}
+
+const head = (s, n) => String(s || "").slice(0, n);
 
 const MODE_LABELS = [
   { id: "autonomous", label: "Autonomous loop" },
@@ -55,9 +68,13 @@ function readMarker(cwd) {
 }
 
 function writeMarker(cwd, marker) {
+  const before = readMarker(cwd);
   const file = markerPath(cwd);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   fs.writeFileSync(file, `${JSON.stringify({ ...marker, updatedAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 });
+  if (!before || before.state !== marker.state) {
+    logGuard(cwd, { event: "marker-state", from: before ? before.state : null, to: marker.state, mode: marker.mode || null });
+  }
 }
 
 // Adds fields to the marker, if a run is active. Used by the run check to report progress.
@@ -67,12 +84,14 @@ function updateMarker(cwd, patch) {
   writeMarker(cwd, { ...m, ...patch });
 }
 
-function clearMarker(cwd) {
+function clearMarker(cwd, reason) {
+  const before = readMarker(cwd);
   try {
     fs.rmSync(markerPath(cwd), { force: true });
   } catch {
     /* nothing to clear */
   }
+  if (before) logGuard(cwd, { event: "marker-cleared", from: before.state, mode: before.mode || null, reason });
 }
 
 // The text of the question asked by an AskUserQuestion call.
@@ -101,7 +120,7 @@ function onAskAnswered(input) {
   if (q.includes(FINISHED_QUESTION)) {
     const marker = readMarker(input.cwd);
     if (!marker || marker.state !== "awaiting-confirm") return;
-    if (answer.includes(FINISHED_YES)) clearMarker(input.cwd);
+    if (answer.includes(FINISHED_YES)) clearMarker(input.cwd, "user confirmed finished");
     else writeMarker(input.cwd, { state: "running", mode: marker.mode });
     return;
   }
@@ -118,12 +137,25 @@ function onAskAnswered(input) {
 function onBashDone(input) {
   const cmd = input.tool_input && typeof input.tool_input.command === "string" ? input.tool_input.command : "";
   if (!/run-loop\.js/.test(cmd)) return;
-  if (!/"status"\s*:\s*"done"/.test(answerText(input.tool_response))) return;
+  const response = input.tool_response;
+  const text = answerText(response);
+  const doneMatched = /"status"\s*:\s*"done"/.test(text);
+  // The raw shape of the Bash response, so a missed "done" can be seen in the log.
   const marker = readMarker(input.cwd);
+  logGuard(input.cwd, {
+    event: "bash-run-check",
+    command: head(cmd, 200),
+    responseType: Array.isArray(response) ? "array" : typeof response,
+    responseKeys: response && typeof response === "object" && !Array.isArray(response) ? Object.keys(response) : null,
+    responseHead: head(text, 600),
+    doneMatched,
+    markerBefore: marker ? marker.state : null,
+  });
+  if (!doneMatched) return;
   if (marker && marker.mode === "gated") {
     writeMarker(input.cwd, { state: "awaiting-confirm", mode: "gated" });
   } else {
-    clearMarker(input.cwd);
+    clearMarker(input.cwd, "run check said done");
   }
 }
 
@@ -195,14 +227,44 @@ function stopDecision(input) {
   return { decision: "block", reason };
 }
 
+// Why a Stop was allowed through, for the log.
+function stopAllowReason(marker) {
+  if (!marker) return "no run marker";
+  if (marker.state !== "running" && marker.state !== "awaiting-confirm") return `marker state ${marker.state}`;
+  if (marker.mode !== "autonomous" && marker.state === "running") return `mode ${marker.mode}`;
+  return "safety cap reached";
+}
+
 function handle(input) {
   switch (input.hook_event_name) {
     case "Stop": {
+      const before = readMarker(input.cwd);
       const d = stopDecision(input);
+      logGuard(input.cwd, {
+        event: "stop",
+        decision: d ? "block" : "allow",
+        stopHookActive: !!input.stop_hook_active,
+        markerState: before ? before.state : null,
+        markerMode: before ? before.mode || null : null,
+        lastStatus: before ? before.lastStatus || null : null,
+        doneCount: before ? before.doneCount || 0 : null,
+        blockedAt: before ? before.blockedAt || null : null,
+        stopBlocks: before ? Number(before.stopBlocks) || 0 : null,
+        allowReason: d ? null : stopAllowReason(before),
+      });
       return d ? JSON.stringify(d) : "";
     }
     case "PreToolUse": {
       const d = preToolDecision(input);
+      if (d) {
+        const ti = input.tool_input || {};
+        logGuard(input.cwd, {
+          event: "deny",
+          tool: input.tool_name || "",
+          target: head(ti.command || ti.file_path || "", 200),
+          reason: head(d.hookSpecificOutput.permissionDecisionReason, 200),
+        });
+      }
       return d ? JSON.stringify(d) : "";
     }
     case "PostToolUse":
@@ -210,7 +272,7 @@ function handle(input) {
       if (input.tool_name === "Bash") onBashDone(input);
       return "";
     case "UserPromptSubmit":
-      clearMarker(input.cwd);
+      clearMarker(input.cwd, "new user message");
       return "";
     default:
       return "";

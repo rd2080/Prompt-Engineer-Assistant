@@ -139,7 +139,7 @@ test("progress saved in a state file survives across separate calls", () => {
   const statePath = path.join(dir, "state", "run.json");
   const call = (body) => spawnSync(process.execPath, [CLI], { input: JSON.stringify(body), encoding: "utf8" });
   const base = { mode: "autonomous", doneList: ["site builds", "tests pass"], statePath };
-  const first = JSON.parse(call({ ...base, results: { "site builds": true }, evidence: { "site builds": "home page checked" }, action: "write page" }).stdout);
+  const first = JSON.parse(call({ ...base, results: { "site builds": true }, evidence: { "site builds": "home page checked: 1 page, 200 OK" }, action: "write page" }).stdout);
   assert.equal(first.status, "continue");
   // A later call, after a context reset, sends only the new result.
   const second = JSON.parse(call({ ...base, results: { "tests pass": true }, evidence: { "tests pass": "npm test: 25 pass" }, action: "final check" }).stdout);
@@ -184,7 +184,7 @@ test("the chosen run mode is written to the run log when a runId is given", () =
   assert.equal(modeEvent.mode, "gated");
 });
 
-test("without a runId nothing is written to the log", () => {
+test("without a runId no run-mode event is written, but every run check is logged", () => {
   const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-nomode-"));
   const logFile = path.join(dir, "log.jsonl");
   spawnSync(process.execPath, [CLI], {
@@ -192,7 +192,9 @@ test("without a runId nothing is written to the log", () => {
     encoding: "utf8",
     env: { ...process.env, REPROMPT_LOG_PATH: logFile, REPROMPT_LOG: "1" },
   });
-  assert.equal(fs.existsSync(logFile), false);
+  const lines = fs.readFileSync(logFile, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  assert.equal(lines.some((e) => e.type === "run-mode"), false);
+  assert.equal(lines.find((e) => e.event === "run-check").mode, "step");
 });
 
 test("the run-mode choices and Run it now say in plain words what they do", () => {
@@ -249,4 +251,20 @@ test("a check command decides the item: exit 0 passes it, a failing check beats 
 test("checks must be a map of non-empty command strings, else the request is refused", () => {
   assert.equal(runCli(JSON.stringify({ mode: "step", checks: [] })).status, 2);
   assert.equal(runCli(JSON.stringify({ mode: "step", checks: { x: "  " } })).status, 2);
+});
+
+test("stale evidence (an earlier run or an assumption) does not prove a done-item", () => {
+  const out = decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "verified earlier on local DB; same code path" }, action: "write page" });
+  assert.equal(out.status, "continue");
+  assert.match(out.reason, /no evidence yet for: x/);
+});
+
+test("evidence with no count, link, file or command does not prove a done-item", () => {
+  const out = decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "app container running; chat answered" }, action: "write page" });
+  assert.equal(out.status, "continue");
+});
+
+test("fresh evidence that names a count or a command proves a done-item", () => {
+  assert.equal(decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "Stored 18 chunks on Neon" }, action: "write page" }).status, "done");
+  assert.equal(decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "check passed: npm test" }, action: "write page" }).status, "done");
 });

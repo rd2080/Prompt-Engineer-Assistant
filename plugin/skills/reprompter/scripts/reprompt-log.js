@@ -106,7 +106,9 @@ function appendEvent(event, env = process.env) {
   const file = logPath(env);
   // Owner-only: prompts and turn contents must not be readable by other local accounts.
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const line = JSON.stringify(scrub({ ts: new Date().toISOString(), v: SCHEMA_VERSION, ...event }));
+  // Test runs keep writing to the real log, but each entry is labelled so it can be filtered out.
+  const source = env.NODE_TEST_CONTEXT ? "test" : "live";
+  const line = JSON.stringify(scrub({ ts: new Date().toISOString(), v: SCHEMA_VERSION, source, ...event }));
   fs.appendFileSync(file, `${line}\n`, { mode: 0o600 });
   try {
     fs.chmodSync(file, 0o600); // tighten a log written before this change

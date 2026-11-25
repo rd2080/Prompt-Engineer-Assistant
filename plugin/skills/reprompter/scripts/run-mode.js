@@ -36,8 +36,14 @@ function decideAction(mode, action) {
 // A done-item passes only when it is marked true AND has written evidence
 // (for example the counts and source links it was checked against). A bare
 // "true" is not enough: without evidence the item stays pending.
+// Evidence must be a fresh, concrete check: it may not lean on an earlier run or an
+// assumption, and it must name something checkable (a count, a link, a file or a command).
+const STALE_EVIDENCE = /\b(earlier|previous(ly)?|before|assum\w*|should|likely|probably|expected|same code path)\b/i;
+const CONCRETE_EVIDENCE = /\d|https?:\/\/|[\w.-]+\/[\w.-]+|\b(pytest|npm|node|git|curl|docker|make)\b/i;
 function hasEvidence(evidence, item) {
-  return !!evidence && typeof evidence[item] === "string" && evidence[item].trim().length > 0;
+  if (!evidence || typeof evidence[item] !== "string") return false;
+  const text = evidence[item].trim();
+  return text.length > 0 && !STALE_EVIDENCE.test(text) && CONCRETE_EVIDENCE.test(text);
 }
 
 function loopStep(mode, doneList, results, action, evidence = {}) {
@@ -51,7 +57,9 @@ function loopStep(mode, doneList, results, action, evidence = {}) {
   const unproven = doneList.filter((item) => results[item] === true && !hasEvidence(evidence, item));
   // Every mode stops once the list passes, so gated and step runs never loop forever.
   if (doneList.length > 0 && pending.length === 0) return { status: "done", reason: "all done-list items pass" };
-  const why = unproven.length ? `no evidence yet for: ${unproven.join("; ")}` : "";
+  const why = unproven.length
+    ? `no evidence yet for: ${unproven.join("; ")} (evidence must be a fresh check that names a count, a link, a file or a command)`
+    : "";
   return { status: "continue", reason: pending.length ? `${pending.length} item(s) pending${why ? `, ${why}` : ""}` : "" };
 }
 
