@@ -16,7 +16,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { RUN_MODES, decideAction, gatedHits, loopStep } = require("./run-mode");
+const { RUN_MODES, decideAction, gatedHits, loopStep, CHECK_PASSED_PREFIX } = require("./run-mode");
 const { appendEvent } = require("./reprompt-log");
 const { updateMarker } = require("./run-guard");
 
@@ -71,7 +71,7 @@ function runChecks(checks) {
     const r = spawnSync("/bin/sh", ["-c", cmd], { cwd: process.cwd(), timeout: 120000, encoding: "utf8", stdio: "ignore" });
     const passed = r.status === 0;
     results[item] = passed;
-    evidence[item] = passed ? `check passed: ${cmd}` : `check failed (exit ${r.status === null ? "timeout" : r.status}): ${cmd}`;
+    evidence[item] = passed ? `${CHECK_PASSED_PREFIX}${cmd}` : `check failed (exit ${r.status === null ? "timeout" : r.status}): ${cmd}`;
   }
   return { results, evidence };
 }

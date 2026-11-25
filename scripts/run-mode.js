@@ -40,9 +40,13 @@ function decideAction(mode, action) {
 // assumption, and it must name something checkable (a count, a link, a file or a command).
 const STALE_EVIDENCE = /\b(earlier|previous(ly)?|before|assum\w*|should|likely|probably|expected|same code path)\b/i;
 const CONCRETE_EVIDENCE = /\d|https?:\/\/|[\w.-]+\/[\w.-]+|\b(pytest|npm|node|git|curl|docker|make)\b/i;
+// Written only by the run check itself when a done-item's check command exits 0.
+// Claude's own evidence text cannot earn this prefix (the run check overwrites it).
+const CHECK_PASSED_PREFIX = "check passed (run check): ";
 function hasEvidence(evidence, item) {
   if (!evidence || typeof evidence[item] !== "string") return false;
   const text = evidence[item].trim();
+  if (text.startsWith(CHECK_PASSED_PREFIX)) return true;
   return text.length > 0 && !STALE_EVIDENCE.test(text) && CONCRETE_EVIDENCE.test(text);
 }
 
@@ -71,4 +75,4 @@ function runModeContextLine() {
   return `Run mode (required: after the user picks Run it now, ask this with AskUserQuestion before any tool call, file write or build; no other tool may run first): ${modes}. Gated actions in mode (b): ${GATED_ACTIONS.map((g) => g.label).join("; ")}. Run check (required: call it before the first action and before every action in a chosen run): node "${runCheck}" with JSON on stdin: mode, doneList (the items under "How to check it works"), results (item to true or false), evidence (item to the counts and source links that prove it; a true with no evidence does not count), checks (item to a shell command that proves it; exit 0 passes, and it overrides your own answer), action, statePath (.reprompt/runs/<run id>/progress.json) and runId (the run id from the hook context, so the chosen mode is logged).`;
 }
 
-module.exports = { RUN_MODES, GATED_ACTIONS, gatedHits, decideAction, loopStep, hasEvidence, runModeContextLine };
+module.exports = { RUN_MODES, GATED_ACTIONS, gatedHits, decideAction, loopStep, hasEvidence, runModeContextLine, CHECK_PASSED_PREFIX };

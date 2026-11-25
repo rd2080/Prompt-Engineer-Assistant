@@ -268,3 +268,14 @@ test("fresh evidence that names a count or a command proves a done-item", () => 
   assert.equal(decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "Stored 18 chunks on Neon" }, action: "write page" }).status, "done");
   assert.equal(decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "check passed: npm test" }, action: "write page" }).status, "done");
 });
+
+test("a check command that exits 0 proves its done-item, even with a short command", () => {
+  const dir = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "rp-check-"));
+  const r = runCli(JSON.stringify({ mode: "step", doneList: ["probe"], results: { probe: true }, checks: { probe: "true" }, action: "probe" }), { cwd: dir });
+  assert.equal(JSON.parse(r.stdout).status, "done");
+});
+
+test("evidence Claude writes itself does not get the run check's trusted wording", () => {
+  const out = decide({ mode: "autonomous", doneList: ["x"], results: { x: true }, evidence: { x: "check passed: looks fine" }, action: "write page" });
+  assert.equal(out.status, "continue");
+});

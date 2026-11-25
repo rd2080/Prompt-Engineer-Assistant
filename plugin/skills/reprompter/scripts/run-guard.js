@@ -134,11 +134,17 @@ function onAskAnswered(input) {
 }
 
 // PostToolUse on Bash: a run-loop answer of "done" ends the run.
+// The text a Bash call printed. Claude Code wraps it as {stdout, stderr, ...}, so read stdout.
+function bashOutput(toolResponse) {
+  if (toolResponse && typeof toolResponse === "object" && typeof toolResponse.stdout === "string") return toolResponse.stdout;
+  return answerText(toolResponse);
+}
+
 function onBashDone(input) {
   const cmd = input.tool_input && typeof input.tool_input.command === "string" ? input.tool_input.command : "";
   if (!/run-loop\.js/.test(cmd)) return;
   const response = input.tool_response;
-  const text = answerText(response);
+  const text = bashOutput(response);
   const doneMatched = /"status"\s*:\s*"done"/.test(text);
   // The raw shape of the Bash response, so a missed "done" can be seen in the log.
   const marker = readMarker(input.cwd);

@@ -227,3 +227,17 @@ test("the safety cap lets a stuck run stop after many forced continues", () => {
 test("with no run there is nothing to continue", () => {
   assert.equal(handle({ hook_event_name: "Stop", cwd: project() }), "");
 });
+
+test("a done from the run check clears the run even when Claude Code wraps the Bash output in an object", () => {
+  const cwd = project();
+  ask(cwd, "What next?", "Run it now");
+  ask(cwd, "How should I run this?", "Autonomous loop");
+  handle({
+    hook_event_name: "PostToolUse",
+    tool_name: "Bash",
+    cwd,
+    tool_input: { command: 'node "x/run-loop.js"' },
+    tool_response: { stdout: '{"decision":"stop","status":"done","reason":"all done-list items pass","gated":[]}', stderr: "", interrupted: false },
+  });
+  assert.equal(readMarker(cwd), null);
+});
