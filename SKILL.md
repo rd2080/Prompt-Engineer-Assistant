@@ -7,7 +7,7 @@ description: |
   Once invoked, it scores the prompt with a script, asks follow-up questions until the score reaches 7/10 with no weak dimension and the prompt covers what a good prompt needs, picks zero-shot, one-shot or few-shot, and writes an improved prompt.
 metadata:
   based-on: RePrompter by AytuncYildizli (MIT)
-  version: 14.5.1
+  version: 14.5.2
 ---
 
 # /reprompt
