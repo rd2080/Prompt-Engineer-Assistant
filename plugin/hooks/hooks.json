@@ -51,6 +51,14 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/run-guard.js\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/reprompter/scripts/handoff-check.js\""
+          }
+        ]
       }
     ],
     "SessionEnd": [
