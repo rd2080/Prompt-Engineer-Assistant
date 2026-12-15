@@ -126,11 +126,13 @@ RPT_EOF
    - **Assumptions I made because you skipped questions:** only if the user skipped. One short bullet each.
    - **Still weak:** dimensions under 5, in plain words, with what would improve them.
 
-Do not end the reply with a question, an offer or a "next steps" line. The form in "The handoff" is the only place the next step is asked, so the user answers once.
+Do not end the reply with a question, an offer or a "next steps" line. The form in "The handoff" is the only place the next step is asked, so the user answers once. Never write lines such as "Your next step is...", "Should I run it now...", or "Run it now or copy it?" in the reply. The "What next?" form replaces them.
 
 ### The handoff (after the reply)
 
-After the final reply text, and after the `--finish` log command, call `AskUserQuestion` with the question "What next?" and exactly these four choices. This form is the only prompt after the delivered prompt: never also ask run, adjust or copy in plain text first.
+The order is fixed: (1) the silent `--finish` log command, (2) the final reply, which ends with the `Before you use this` section, (3) immediately, in the same turn, the `AskUserQuestion` call for "What next?". Step 3 is required every time a prompt is delivered. Do not stop, summarise or add text between step 2 and step 3.
+
+Call `AskUserQuestion` with the question "What next?" and exactly these four choices. This form is the only prompt after the delivered prompt: never also ask run, adjust or copy in plain text first.
 
 - "Run it now" (Claude does the work here; or choose "Copy to clipboard" and paste the prompt into any AI tool): first ask the run-mode question (below), then carry out the delivered prompt in the chosen mode.
 - "Copy to clipboard": run the command below with the prompt text exactly as delivered, byte for byte, then confirm in one line.
