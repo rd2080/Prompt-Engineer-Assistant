@@ -9,7 +9,7 @@
 
 const fs = require("node:fs");
 
-const DELIVERED = /Before you use this/;
+const DELIVERED = /Before you use this|## Role[\s\S]*## Task/;
 const HANDOFF = /What next\?/;
 
 const REASON =
@@ -31,7 +31,8 @@ function currentTurn(entries) {
   return entries.slice(start).filter((e) => e.type === "assistant");
 }
 
-// True when the turn delivered a prompt and then asked (or wrote) the What next question.
+// True when the turn delivered a prompt (the "Before you use this" section or the plain prompt sections)
+// and then asked (or wrote) the What next question.
 function handoffMissing(entries) {
   const turn = currentTurn(entries);
   let delivered = false;
