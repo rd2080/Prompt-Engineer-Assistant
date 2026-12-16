@@ -32,6 +32,11 @@ test("the plain-text fallback for headless runs counts as the form", () => {
   assert.equal(d, null);
 });
 
+test("a delivered prompt in the plain sections without the Before you use this heading is still checked", () => {
+  const d = run([user("/reprompt x"), reply(text("```\n## Role\n\nA dev.\n\n## Task\n\nDo it.\n```"))]);
+  assert.equal(d.decision, "block");
+});
+
 test("no delivered prompt in this turn means nothing to check", () => {
   const d = run([user("/reprompt x"), reply(text("How should I run this?"))]);
   assert.equal(d, null);
